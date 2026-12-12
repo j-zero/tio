@@ -54,7 +54,7 @@ void tio_printf_array(const char *array)
 {
     int i = 0, j = 0;
 
-    tio_printf("");
+    tio_printf("%s", "");
 
     while (array[i])
     {
@@ -68,7 +68,7 @@ void tio_printf_array(const char *array)
         }
         i++;
     }
-    tio_printf("");
+    tio_printf("%s", "");
 }
 
 void print_tainted_set()

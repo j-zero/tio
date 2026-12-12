@@ -117,6 +117,10 @@ void options_parse_final(int argc, char *argv[]);
 int option_string_to_integer(const char *string, int *value, const char *desc, int min, int max);
 
 void option_parse_flow(const char *arg, flow_t *flow);
+const char *option_flow_to_string(flow_t flow);
+const char *option_parity_to_string(parity_t parity);
+const char *option_input_mode_to_string(input_mode_t mode);
+const char *option_output_mode_to_string(output_mode_t mode);
 void option_parse_parity(const char *arg, parity_t *parity);
 
 void option_parse_output_mode(const char *arg, output_mode_t *mode);

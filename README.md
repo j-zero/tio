@@ -3,6 +3,13 @@
 
 # tio - a serial device I/O tool
 
+> **This fork** adds an overlay menu in the Monokai colours: press `ctrl-t space`
+> to change baud rate, framing, flow control, echo, timestamps, modes, logging,
+> mappings and the DTR/RTS lines while connected, and `ctrl-t ?` for the key
+> commands, each runnable from the list. See [3.2.1 Menu](#321-menu).
+>
+> ![The menu](images/tui-settings.png)
+
 [![](https://img.shields.io/github/actions/workflow/status/tio/tio/ubuntu.yml?label=Ubuntu)](https://github.com/tio/tio/actions/workflows/ubuntu.yml)
 [![](https://img.shields.io/github/actions/workflow/status/tio/tio/macos.yml?label=MacOS)](https://github.com/tio/tio/actions/workflows/macos.yml)
 [![](https://github.com/tio/tio/actions/workflows/codeql.yml/badge.svg)](https://github.com/tio/tio/actions/workflows/codeql.yml)
@@ -329,6 +336,35 @@ ctrl-t ? to list the available key commands.
 ```
 
 If needed, the prefix key (ctrl-t) can be remapped via configuration file.
+
+#### 3.2.1 Menu
+
+`ctrl-t space` opens a menu on top of the session; `ctrl-t ?` opens it on the
+key commands. The screen of the session comes back when it closes: the menu
+uses the alternate screen of the terminal. What the device sends meanwhile is
+held back and shown, logged and passed to the socket on closing.
+
+| Tab | What it does |
+|---|---|
+| Settings | baud rate, data bits, parity, stop bits and flow control (applied at once), local echo, timestamps, input and output mode, log to file, DTR and RTS, the state of CTS, DSR, CD and RI |
+| Mappings | each input and output mapping, on or off |
+| Keys | the key commands; Enter runs the selected one |
+
+| Key in the menu | Effect |
+|---|---|
+| `↑` `↓`, `PgUp` `PgDn`, `Home` `End` | select |
+| `←` `→` | change the value in steps (the standard baud rates, for example) |
+| `Enter`, `Space` | toggle, or edit: the baud rate takes any number |
+| `Tab`, `Shift+Tab`, `1`-`3` | switch tabs |
+| `?` | the Keys tab |
+| `b` `c` `e` `f` … | run the key command, as after the prefix key |
+| `ctrl-t` | close, the next key is a key command as usual |
+| `Esc`, `q` | close |
+
+The status line shows whether the device is connected, the port settings and
+how many bytes went each way.
+
+![The key commands](images/tui-keys.png)
 
 ### 3.3 Configuration file
 

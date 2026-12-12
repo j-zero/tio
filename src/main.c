@@ -109,7 +109,7 @@ int main(int argc, char *argv[])
     tio_printf("tio %s", VERSION);
     if (interactive_mode)
     {
-        tio_printf("Press ctrl-%c q to quit", option.prefix_key);
+        tio_printf("Press ctrl-%c q to quit, ctrl-%c space for the menu", option.prefix_key, option.prefix_key);
     } else
     {
         tio_printf("Non-interactive mode enabled");

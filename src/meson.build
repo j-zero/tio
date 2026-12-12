@@ -27,6 +27,7 @@ tio_sources = [
   'script.c',
   'fs.c',
   'readline.c',
+  'tui.c',
   version_h
 ]
 

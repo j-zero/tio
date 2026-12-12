@@ -26,6 +26,7 @@
 #include "error.h"
 #include "options.h"
 #include "timestamp.h"
+#include "tui.h"
 
 extern bool print_tainted;
 extern char ansi_format[];
@@ -68,7 +69,9 @@ extern char ansi_format[];
 
 #define tio_warning_printf(format, args...) \
 { \
-    if (!option.mute) \
+    if (tui_active) \
+        tui_message(TUI_MESSAGE_WARNING, format, ## args); \
+    else if (!option.mute) \
     { \
         if (print_tainted) \
         putchar('\n'); \
@@ -82,7 +85,9 @@ extern char ansi_format[];
 
 #define tio_error_print(format, args...) \
 { \
-    if (!option.mute) \
+    if (tui_active) \
+        tui_message(TUI_MESSAGE_WARNING, format, ## args); \
+    else if (!option.mute) \
     { \
         if (print_tainted) \
         putchar('\n'); \
@@ -104,7 +109,9 @@ extern char ansi_format[];
 
 #define tio_printf(format, args...) \
 { \
-    if (!option.mute) \
+    if (tui_active) \
+        tui_message(TUI_MESSAGE_INFO, format, ## args); \
+    else if (!option.mute) \
     { \
         if (print_tainted) \
         putchar('\n'); \

@@ -75,6 +75,7 @@
 #include "xymodem.h"
 #include "fs.h"
 #include "readline.h"
+#include "tui.h"
 
 /* tty device listing configuration */
 
@@ -108,6 +109,7 @@
 #define KEY_7 0x37
 #define KEY_8 0x38
 #define KEY_9 0x39
+#define KEY_SPACE 0x20
 #define KEY_QUESTION 0x3f
 #define KEY_A 0x61
 #define KEY_B 0x62
@@ -183,6 +185,15 @@ static int pipefd[2];
 static pthread_mutex_t mutex_input_ready = PTHREAD_MUTEX_INITIALIZER;
 static char line[PATH_MAX];
 static size_t listing_device_name_length_max = 0;
+static bool do_timestamp = false;
+static struct timeval tval_before = {};
+/* What the device sent while the menu was open. */
+static GByteArray *held = NULL;
+static unsigned long held_dropped = 0;
+
+#define HELD_MAX (8 * 1024 * 1024)
+
+static void tty_after_tui(void);
 
 static void optional_local_echo(char c)
 {
@@ -855,8 +866,21 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
         // Handle commands
         switch (input_char)
         {
+            case KEY_SPACE:
+                if (tui_available())
+                {
+                    tui_open(TUI_TAB_SETTINGS);
+                }
+                break;
+
             case KEY_QUESTION:
+                if (tui_available())
+                {
+                    tui_open(TUI_TAB_KEYS);
+                    break;
+                }
                 tio_printf("Key commands:");
+                tio_printf(" ctrl-%c space   Open the menu", option.prefix_key);
                 tio_printf(" ctrl-%c ?       List available key commands", option.prefix_key);
                 tio_printf(" ctrl-%c b       Send break", option.prefix_key);
                 tio_printf(" ctrl-%c c       Show configuration", option.prefix_key);
@@ -1248,6 +1272,7 @@ void tty_configure(void)
     speed_t baudrate;
 
     memset(&tio, 0, sizeof(tio));
+    standard_baudrate = true;
 
     /* Set speed */
     switch (option.baudrate)
@@ -1418,6 +1443,12 @@ void tty_reconfigure(void)
     {
         /* Activate new port settings */
         tcsetattr(device_fd, TCSANOW, &tio);
+
+        /* Set arbitrary baudrate (only works on supported platforms) */
+        if (!standard_baudrate && setspeed(device_fd, option.baudrate) != 0)
+        {
+            tio_warning_printf("Could not set baudrate speed (%s)", strerror(errno));
+        }
     }
 }
 
@@ -2303,7 +2334,6 @@ void tty_wait_for_device(void)
     int    status;
     int    maxfd;
     struct timeval tv;
-    static char input_char;
     static bool first = true;
     static int last_errno = 0;
 
@@ -2323,6 +2353,12 @@ void tty_wait_for_device(void)
                 tv.tv_usec = 1;
                 first = false;
             }
+            else if (tui_active)
+            {
+                /* The menu follows resizes */
+                tv.tv_sec = 0;
+                tv.tv_usec = 200000;
+            }
             else
             {
                 /* Wait up to 1 second for input */
@@ -2336,22 +2372,34 @@ void tty_wait_for_device(void)
 
             /* Block until input becomes available or timeout */
             status = select(maxfd + 1, &rdfs, NULL, NULL, &tv);
+            tui_tick();
             if (status > 0)
             {
                 if (FD_ISSET(pipefd[0], &rdfs))
                 {
                     /* Input from stdin ready */
 
-                    /* Read one character */
-                    status = read(pipefd[0], &input_char, 1);
-                    if (status <= 0)
+                    char buffer[BUFSIZ];
+                    ssize_t count = read(pipefd[0], buffer, sizeof(buffer));
+                    if (count <= 0)
                     {
                         tio_error_printf("Could not read from stdin");
                         exit(EXIT_FAILURE);
                     }
 
-                    /* Handle commands */
-                    handle_command_sequence(input_char, NULL, NULL);
+                    for (ssize_t i = 0; i < count; i++)
+                    {
+                        /* The menu takes the keys while it is open */
+                        if (tui_active)
+                        {
+                            i += tui_input(buffer + i, count - i) - 1;
+                            tty_after_tui();
+                            continue;
+                        }
+
+                        /* Handle commands */
+                        handle_command_sequence(buffer[i], NULL, NULL);
+                    }
                 }
                 socket_handle_input(&rdfs, NULL);
             }
@@ -2524,6 +2572,279 @@ void forward_to_tty(int fd, char output_char)
     }
 }
 
+/* Shows, logs and passes on what the device sent. */
+static void tty_process_rx(const char *input_buffer, ssize_t bytes_read)
+{
+    char input_char;
+    char *now = NULL;
+    struct timeval tval_now, tval_result;
+
+    // Manage timeout based timestamping in hex mode
+    if ((option.output_mode == OUTPUT_MODE_HEX) && (option.hex_n_value == 0))
+    {
+        if (option.timestamp != TIMESTAMP_NONE)
+        {
+            gettimeofday(&tval_now, NULL);
+            timersub(&tval_now, &tval_before, &tval_result);
+            if ((tval_result.tv_sec * 1000 + tval_result.tv_usec / 1000) > option.timestamp_timeout)
+            {
+                now = timestamp_current_time();
+                if (now)
+                {
+                    ansi_printf_raw("\r\n[%s] ", now);
+                    if (option.log)
+                    {
+                        log_printf("\r\n[%s] ", now);
+                    }
+                    do_timestamp = false;
+                }
+            }
+            tval_before = tval_now;
+        }
+    }
+
+    /* Process input byte by byte */
+    for (int i=0; i<bytes_read; i++)
+    {
+        static unsigned long count = 0;
+
+        input_char = input_buffer[i];
+
+        /* Handle timestamps */
+        switch (option.output_mode)
+        {
+            case OUTPUT_MODE_NORMAL:
+                // Support timestamp per line
+                if ((do_timestamp && input_char != '\n' && input_char != '\r'))
+                {
+                    now = timestamp_current_time();
+                    if (now)
+                    {
+                        ansi_printf_raw("[%s] ", now);
+                        if (option.log)
+                        {
+                            log_printf("[%s] ", now);
+                        }
+                        do_timestamp = false;
+                    }
+                }
+                break;
+
+            case OUTPUT_MODE_HEX:
+                // Support hexN mode
+                if (option.hex_n_value > 0)
+                {
+                    static bool first_ = true;
+                    if ((count % option.hex_n_value) == 0)
+                    {
+                        if (option.timestamp != TIMESTAMP_NONE)
+                        {
+                            now = timestamp_current_time();
+                            if (first_)
+                            {
+                                ansi_printf_raw("[%s] ", now);
+                                if (option.log)
+                                {
+                                    log_printf("[%s] ", now);
+                                }
+                                first_ = false;
+                            }
+                            else
+                            {
+                                ansi_printf_raw("\r\n[%s] ", now);
+                                if (option.log)
+                                {
+                                    log_printf("\n[%s] ", now);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            if (first_)
+                            {
+                                // Do nothing
+                                first_ = false;
+                            }
+                            else
+                            {
+                                putchar('\r');
+                                putchar('\n');
+
+                                if (option.log)
+                                {
+                                    log_putc('\n');
+                                }
+                            }
+                        }
+                    }
+                }
+                count++;
+            break;
+
+            default:
+                tio_error_printf("Unknown output mode");
+                exit(EXIT_FAILURE);
+            break;
+        }
+
+        /* Convert MSB to LSB bit order */
+        if (option.map_i_msb2lsb)
+        {
+            char ch = input_char;
+            input_char = 0;
+            for (int j = 0; j < 8; ++j)
+            {
+                input_char |= ((1 << j) & ch) ? (1 << (7 - j)) : 0;
+            }
+        }
+
+        /* Map input character */
+        if ((input_char == '\n') && (option.map_i_nl_crnl) && (!option.map_i_msb2lsb))
+        {
+            printchar('\r');
+            printchar('\n');
+            if (option.timestamp)
+            {
+                do_timestamp = true;
+            }
+        }
+        else if ((input_char == '\r') && (option.map_i_cr_crnl) && (!option.map_i_msb2lsb))
+        {
+            printchar('\r');
+            printchar('\n');
+            if (option.timestamp)
+            {
+                do_timestamp = true;
+            }
+        }
+        else if ((input_char == '\f') && (option.map_i_ff_escc) && (!option.map_i_msb2lsb))
+        {
+            printchar('\e');
+            printchar('c');
+        }
+        else
+        {
+            /* Print received tty character to stdout */
+            printchar(input_char);
+        }
+
+        /* Write to log */
+        if (option.log)
+        {
+            log_putc(input_char);
+        }
+
+        socket_write(input_char);
+
+        print_tainted = true;
+
+        if (input_char == '\n' && option.timestamp)
+        {
+            do_timestamp = true;
+        }
+    }
+}
+
+static void tty_hold(const char *buffer, ssize_t count)
+{
+    if (held == NULL)
+    {
+        held = g_byte_array_new();
+    }
+    if (held->len + count > HELD_MAX)
+    {
+        held_dropped += count;
+        return;
+    }
+    g_byte_array_append(held, (const guint8 *) buffer, count);
+}
+
+/* After the menu closed: what came meanwhile, then the command chosen. */
+static void tty_after_tui(void)
+{
+    char command;
+
+    if (tui_active)
+    {
+        return;
+    }
+
+    if (held != NULL && held->len > 0)
+    {
+        tty_process_rx((const char *) held->data, held->len);
+        g_byte_array_set_size(held, 0);
+    }
+    if (held_dropped > 0)
+    {
+        tio_warning_printf("Dropped %lu bytes received while the menu was open", held_dropped);
+        held_dropped = 0;
+    }
+
+    command = tui_take_command();
+    if (command == 0)
+    {
+        return;
+    }
+
+    if (command == option.prefix_code)
+    {
+        handle_command_sequence(option.prefix_code, NULL, NULL);
+        return;
+    }
+
+    if (command == TUI_SEND_PREFIX)
+    {
+        if (connected)
+        {
+            forward_to_tty(device_fd, option.prefix_code);
+            tty_sync(device_fd);
+        }
+        return;
+    }
+
+    if (command == KEY_SHIFT_F)
+    {
+        /* Otherwise done by the input thread, which did not see a prefix. */
+        tio_printf("Flushed data I/O buffers");
+        tcflush(device_fd, TCIOFLUSH);
+        return;
+    }
+
+    /* As if typed after the prefix key. */
+    handle_command_sequence(option.prefix_code, NULL, NULL);
+    handle_command_sequence(command, NULL, NULL);
+}
+
+int tty_device_fd(void)
+{
+    return connected ? device_fd : -1;
+}
+
+void tty_statistics(unsigned long *rx, unsigned long *tx)
+{
+    *rx = rx_total;
+    *tx = tx_total;
+}
+
+bool tty_baudrate_valid(int rate)
+{
+#if defined (HAVE_TERMIOS2) || defined (HAVE_IOSSIOSPEED)
+    return rate > 0;
+#else
+    speed_t baudrate;
+
+    switch (rate)
+    {
+        BAUDRATE_CASES
+
+        default:
+            return false;
+    }
+    (void) baudrate;
+    return true;
+#endif
+}
+
 int tty_connect(void)
 {
     fd_set rdfs;           /* Read file descriptor set */
@@ -2532,9 +2853,6 @@ int tty_connect(void)
     char   input_buffer[BUFSIZ] = {};
     static bool first = true;
     int    status;
-    bool   do_timestamp = false;
-    char*  now = NULL;
-    struct timeval tval_before = {}, tval_now, tval_result;
 
     /* Open tty device */
     device_fd = open(device_name, O_RDWR | O_NOCTTY | O_NONBLOCK);
@@ -2570,10 +2888,7 @@ int tty_connect(void)
     /* Fire alert action */
     alert_connect();
 
-    if (option.timestamp)
-    {
-        do_timestamp = true;
-    }
+    do_timestamp = option.timestamp != TIMESTAMP_NONE;
 
     /* Manage print output mode */
     tty_output_mode_set(option.output_mode);
@@ -2690,8 +3005,12 @@ int tty_connect(void)
         maxfd = MAX(device_fd, pipefd[0]);
         maxfd = MAX(maxfd, socket_add_fds(&rdfs, true));
 
+        /* Follow resizes and live values while the menu is open */
+        tui_tick();
+        struct timeval tick = { 0, 200000 };
+
         /* Block until input becomes available */
-        status = select(maxfd + 1, &rdfs, NULL, NULL, NULL);
+        status = select(maxfd + 1, &rdfs, NULL, NULL, tui_active ? &tick : NULL);
         if (status > 0)
         {
             bool forward = false;
@@ -2712,169 +3031,13 @@ int tty_connect(void)
                 /* Update receive statistics */
                 rx_total += bytes_read;
 
-                // Manage timeout based timestamping in hex mode
-                if ((option.output_mode == OUTPUT_MODE_HEX) && (option.hex_n_value == 0))
+                if (tui_active)
                 {
-                    if (option.timestamp != TIMESTAMP_NONE)
-                    {
-                        gettimeofday(&tval_now, NULL);
-                        timersub(&tval_now, &tval_before, &tval_result);
-                        if ((tval_result.tv_sec * 1000 + tval_result.tv_usec / 1000) > option.timestamp_timeout)
-                        {
-                            now = timestamp_current_time();
-                            if (now)
-                            {
-                                ansi_printf_raw("\r\n[%s] ", now);
-                                if (option.log)
-                                {
-                                    log_printf("\r\n[%s] ", now);
-                                }
-                                do_timestamp = false;
-                            }
-                        }
-                        tval_before = tval_now;
-                    }
+                    tty_hold(input_buffer, bytes_read);
                 }
-
-                /* Process input byte by byte */
-                for (int i=0; i<bytes_read; i++)
+                else
                 {
-                    static unsigned long count = 0;
-
-                    input_char = input_buffer[i];
-
-                    /* Handle timestamps */
-                    switch (option.output_mode)
-                    {
-                        case OUTPUT_MODE_NORMAL:
-                            // Support timestamp per line
-                            if ((do_timestamp && input_char != '\n' && input_char != '\r'))
-                            {
-                                now = timestamp_current_time();
-                                if (now)
-                                {
-                                    ansi_printf_raw("[%s] ", now);
-                                    if (option.log)
-                                    {
-                                        log_printf("[%s] ", now);
-                                    }
-                                    do_timestamp = false;
-                                }
-                            }
-                            break;
-
-                        case OUTPUT_MODE_HEX:
-                            // Support hexN mode
-                            if (option.hex_n_value > 0)
-                            {
-                                static bool first_ = true;
-                                if ((count % option.hex_n_value) == 0)
-                                {
-                                    if (option.timestamp != TIMESTAMP_NONE)
-                                    {
-                                        now = timestamp_current_time();
-                                        if (first_)
-                                        {
-                                            ansi_printf_raw("[%s] ", now);
-                                            if (option.log)
-                                            {
-                                                log_printf("[%s] ", now);
-                                            }
-                                            first_ = false;
-                                        }
-                                        else
-                                        {
-                                            ansi_printf_raw("\r\n[%s] ", now);
-                                            if (option.log)
-                                            {
-                                                log_printf("\n[%s] ", now);
-                                            }
-                                        }
-                                    }
-                                    else
-                                    {
-                                        if (first_)
-                                        {
-                                            // Do nothing
-                                            first_ = false;
-                                        }
-                                        else
-                                        {
-                                            putchar('\r');
-                                            putchar('\n');
-
-                                            if (option.log)
-                                            {
-                                                log_putc('\n');
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            count++;
-                        break;
-
-                        default:
-                            tio_error_printf("Unknown output mode");
-                            exit(EXIT_FAILURE);
-                        break;
-                    }
-
-                    /* Convert MSB to LSB bit order */
-                    if (option.map_i_msb2lsb)
-                    {
-                        char ch = input_char;
-                        input_char = 0;
-                        for (int j = 0; j < 8; ++j)
-                        {
-                            input_char |= ((1 << j) & ch) ? (1 << (7 - j)) : 0;
-                        }
-                    }
-
-                    /* Map input character */
-                    if ((input_char == '\n') && (option.map_i_nl_crnl) && (!option.map_i_msb2lsb))
-                    {
-                        printchar('\r');
-                        printchar('\n');
-                        if (option.timestamp)
-                        {
-                            do_timestamp = true;
-                        }
-                    }
-                    else if ((input_char == '\r') && (option.map_i_cr_crnl) && (!option.map_i_msb2lsb))
-                    {
-                        printchar('\r');
-                        printchar('\n');
-                        if (option.timestamp)
-                        {
-                            do_timestamp = true;
-                        }
-                    }
-                    else if ((input_char == '\f') && (option.map_i_ff_escc) && (!option.map_i_msb2lsb))
-                    {
-                        printchar('\e');
-                        printchar('c');
-                    }
-                    else
-                    {
-                        /* Print received tty character to stdout */
-                        printchar(input_char);
-                    }
-
-                    /* Write to log */
-                    if (option.log)
-                    {
-                        log_putc(input_char);
-                    }
-
-                    socket_write(input_char);
-
-                    print_tainted = true;
-
-                    if (input_char == '\n' && option.timestamp)
-                    {
-                        do_timestamp = true;
-                    }
+                    tty_process_rx(input_buffer, bytes_read);
                 }
             }
             else if (FD_ISSET(pipefd[0], &rdfs))
@@ -2899,6 +3062,14 @@ int tty_connect(void)
                 /* Process input byte by byte */
                 for (int i=0; i<bytes_read; i++)
                 {
+                    /* The menu takes the keys while it is open */
+                    if (tui_active)
+                    {
+                        i += tui_input(input_buffer + i, bytes_read - i) - 1;
+                        tty_after_tui();
+                        continue;
+                    }
+
                     input_char = input_buffer[i];
 
                     /* Forward input to output */
@@ -2993,7 +3164,7 @@ int tty_connect(void)
             exit(EXIT_FAILURE);
 #endif
         }
-        else
+        else if (!tui_active)
         {
             // Timeout (only happens in response wait mode)
             exit(EXIT_FAILURE);
