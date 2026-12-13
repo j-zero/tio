@@ -16,6 +16,7 @@
 #define _WIN32_WINNT 0x0601
 #define WINVER 0x0601
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <glib.h>
