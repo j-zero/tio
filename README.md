@@ -613,6 +613,19 @@ If you have [MSYS2](https://www.msys2.org) installed:
 $ pacman -S tio
 ```
 
+That is upstream tio. For tio-ng, the [Windows build](https://github.com/j-zero/tio/actions/workflows/windows.yml)
+makes a zip of `tio.exe` with the DLLs it needs, for each commit on `master`
+(and a release for each tag `v*`); it runs from Windows Terminal, PowerShell
+or cmd without MSYS2. `tio` without arguments lists the COM ports by the names
+the Device Manager shows, such as `COM3  USB-SERIAL CH340`, with maker, USB IDs
+and serial number; `tio COM3` connects directly.
+
+To build it yourself, in the "MSYS2 MSYS" shell:
+```
+$ pacman -S git gcc pkgconf python meson ninja glib2-devel lua
+$ meson setup build && ninja -C build
+```
+
 ### 4.5 Installation from source
 
 Before running the install steps make sure you have meson, ninja, glib and lua

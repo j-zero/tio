@@ -1,0 +1,94 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - master
+      - windows
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    # tio needs POSIX serial ports and pseudo terminals: the MSYS
+    # environment (Cygwin) provides them; COMn is /dev/ttyS(n-1).
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: MSYS
+        update: true
+        install: >-
+          git gcc pkgconf python meson ninja glib2-devel lua zip
+
+    - name: Build
+      run: |
+        meson setup build --buildtype=release
+        meson compile -C build --verbose
+
+    - name: Check
+      run: |
+        ./build/src/tio --version
+        ./build/src/tio --list || true
+
+    - name: Smoke test on a pseudo terminal
+      run: python3 tests/smoke.py build/src/tio.exe
+
+    # tio.exe with the DLLs it needs, to run from PowerShell, cmd or
+    # Windows Terminal without MSYS2.
+    - name: Package
+      run: |
+        version=$(git describe --tags --always)
+        dist=tio-ng-$version-windows-x86_64
+        mkdir -p $dist
+        cp build/src/tio.exe $dist/
+        ldd build/src/tio.exe | awk '$3 ~ /^\/usr\/bin\// { print $3 }' | xargs -r cp -t $dist/
+        cp LICENSE $dist/LICENSE.txt
+        cp docs/index.html $dist/anleitung.html
+        cat > $dist/README.txt <<'TXT'
+        tio-ng for Windows
+
+        Start tio.exe in Windows Terminal, PowerShell or cmd:
+
+          tio                 choose a port from the list (COM ports by name)
+          tio COM3            connect to COM3 at 115200 8N1
+          tio -b 9600 COM3    at 9600 baud
+          tio --demo          a simulated board, to try tio without hardware
+
+        In a session: ctrl-space opens the menu, ctrl-t q quits.
+        The guide (German): anleitung.html, or https://j-zero.github.io/tio/
+        TXT
+        sed -i 's/^        //; s/$/\r/' $dist/README.txt
+        ./$dist/tio.exe --version
+        zip -r $dist.zip $dist
+        echo "DIST=$dist" >> $GITHUB_ENV
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ env.DIST }}
+        path: ${{ env.DIST }}.zip
+
+    - name: Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "tio-ng $GITHUB_REF_NAME"
+        gh release upload "$GITHUB_REF_NAME" "$DIST.zip" --clobber

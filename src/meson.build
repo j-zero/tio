@@ -58,6 +58,12 @@ if host_machine.system() == 'darwin'
   tio_dep += [iokit_dep, corefoundation_dep]
 endif
 
+# Windows (Cygwin, MSYS2): the names of the serial ports from the SetupAPI
+if host_machine.system() == 'cygwin'
+  tio_sources += 'winports.c'
+  tio_dep += meson.get_compiler('c').find_library('setupapi', required: true)
+endif
+
 tio_c_args = ['-Wshadow','-Wno-unused-result']
 
 if enable_setspeed2

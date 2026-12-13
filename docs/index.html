@@ -93,6 +93,7 @@
   <a href="#tasten">Tasten</a>
   <a href="#verhalten">Verhalten</a>
   <a href="#bauen">Bauen</a>
+  <a href="#windows">Windows</a>
 </nav>
 
 <main>
@@ -339,6 +340,25 @@ ninja -C build
 ./build/src/tio /tmp/ttyA
 <span class="c"># in einem zweiten Terminal:</span>
 echo "hallo vom Gerät" &gt; /tmp/ttyB</pre>
+</section>
+
+<section id="windows">
+<h2>Windows</h2>
+<p>tio läuft unter Windows mit der POSIX-Schicht von MSYS2 (Cygwin). Für jede Version auf <code>master</code> baut GitHub Actions ein ZIP: <code>tio.exe</code> mit den nötigen DLLs, das ohne MSYS2 aus Windows Terminal, PowerShell oder cmd startet. Es liegt unter <a href="https://github.com/j-zero/tio/actions/workflows/windows.yml">Actions → Windows build</a>, bei Tags <code>v*</code> auch unter Releases.</p>
+<table>
+  <tr><th>Aufruf</th><th>Wirkung</th></tr>
+  <tr><td><code>tio</code></td><td>Geräteauswahl: die COM-Ports mit dem Namen aus dem Geräte-Manager, z. B. <code>COM3  USB-SERIAL CH340</code>, darunter Hersteller, USB-ID und Seriennummer</td></tr>
+  <tr><td><code>tio COM3</code></td><td>Direkt mit COM3 verbinden (intern <code>/dev/ttyS2</code>)</td></tr>
+  <tr><td><code>tio --demo</code></td><td>Das Demo-Board, wie unter Linux</td></tr>
+</table>
+<pre><span class="c"># selbst bauen, in der Shell "MSYS2 MSYS"</span>
+pacman -S git gcc pkgconf python meson ninja glib2-devel lua
+git clone https://github.com/j-zero/tio.git
+cd tio
+meson setup build
+ninja -C build
+./build/src/tio</pre>
+<div class="note"><strong>Hinweis:</strong> Am besten in Windows Terminal: Es kann Truecolor, die das Monokai-Theme braucht. In der alten Konsole (conhost) stimmen die Farben eventuell nicht.</div>
 </section>
 
 </main>

@@ -1688,6 +1688,11 @@ static void pick_entry_free(gpointer data)
 static bool usb_info(const char *name, char *manufacturer, char *product,
                      char *ids, char *serial, size_t size)
 {
+#ifndef __linux__
+    /* Only Linux has sysfs; elsewhere the search fills in device->info. */
+    (void) name; (void) manufacturer; (void) product; (void) ids; (void) serial; (void) size;
+    return false;
+#else
     char link[PATH_MAX];
     char vendor[16] = "", model[16] = "";
     char *dir;
@@ -1725,6 +1730,7 @@ static bool usb_info(const char *name, char *manufacturer, char *product,
     }
     free(dir);
     return false;
+#endif
 }
 
 static char *age(double seconds)
@@ -1749,11 +1755,18 @@ static pick_entry_t *pick_entry_new(const device_t *device)
     pick_entry_t *entry = g_new0(pick_entry_t, 1);
     char manufacturer[128], product[128], ids[32], serial[128];
     const char *slash = strrchr(device->path, '/');
-    GString *details = g_string_new(device->path);
+    GString *details = g_string_new(device->info ? device->info : device->path);
     char *since = age(device->uptime);
 
     entry->path = g_strdup(device->path);
-    entry->name = g_strdup(slash ? slash + 1 : device->path);
+    if (device->name)
+    {
+        entry->name = g_strdup(device->name);
+    }
+    else
+    {
+        entry->name = g_strdup(slash ? slash + 1 : device->path);
+    }
     entry->driver = g_strdup(device->driver);
 
     if (usb_info(entry->name, manufacturer, product, ids, serial, sizeof(manufacturer)))
@@ -1786,7 +1799,10 @@ static pick_entry_t *pick_entry_new(const device_t *device)
     {
         g_string_append_printf(details, " \xc2\xb7 TID %s", device->tid);
     }
-    g_string_append_printf(details, " \xc2\xb7 since %s", since);
+    if (device->uptime > 0)
+    {
+        g_string_append_printf(details, " \xc2\xb7 since %s", since);
+    }
     g_free(since);
     entry->details = g_string_free(details, false);
     return entry;

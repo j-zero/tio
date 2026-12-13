@@ -78,6 +78,9 @@
 #include "tui.h"
 #include "demo.h"
 #include "screen.h"
+#ifdef __CYGWIN__
+#include "winports.h"
+#endif
 
 /* tty device listing configuration */
 
@@ -1745,6 +1748,8 @@ static void search_reset(void)
         g_free(device->path);
         g_free(device->driver);
         g_free(device->description);
+        g_free(device->name);
+        g_free(device->info);
     }
 
     // Free all list elements
@@ -2165,6 +2170,44 @@ GList *tty_search_for_serial_devices(void)
     /* Sort device list by uptime */
     device_list = g_list_sort(device_list, compare_uptime);
 
+    return device_list;
+}
+
+#elif defined(__CYGWIN__)
+
+GList *tty_search_for_serial_devices(void)
+{
+    GList *ports;
+
+    search_reset();
+
+    /* Windows knows its serial ports by name, see winports.c */
+    ports = windows_serial_ports();
+    for (GList *iter = ports; iter != NULL; iter = g_list_next(iter))
+    {
+        device_t *device = iter->data;
+
+        if (match_patterns(device->path, option.exclude_devices)
+            || match_patterns(device->driver, option.exclude_drivers))
+        {
+            g_free(device->tid);
+            g_free(device->path);
+            g_free(device->driver);
+            g_free(device->description);
+            g_free(device->name);
+            g_free(device->info);
+            g_free(device);
+            continue;
+        }
+        device_list = g_list_append(device_list, device);
+        if (strlen(device->path) > listing_device_name_length_max)
+        {
+            listing_device_name_length_max = strlen(device->path);
+        }
+    }
+    g_list_free(ports);
+
+    device_list = g_list_sort(device_list, compare_uptime);
     return device_list;
 }
 

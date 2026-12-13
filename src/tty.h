@@ -60,6 +60,10 @@ typedef struct
     char *path;
     char *driver;
     char *description;
+    /* Optional: the name to show (COM3 on Windows) and more about the
+     * device for the choice of devices. NULL where not known. */
+    char *name;
+    char *info;
 } device_t;
 
 typedef struct
