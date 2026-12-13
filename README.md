@@ -16,11 +16,18 @@ hardware. Everything else is tio as upstream; the binary is still called `tio`.
 * [3.1.2 Choosing a device](#312-choosing-a-device) and
   [3.1.3 Demo board](#313-demo-board) describe the start.
 * [3.2.1 Menu](#321-menu) describes the menu.
-* [docs/anleitung.html](docs/anleitung.html) is a guide in German; download it
-  or open it from a checkout in the browser.
+* [A guide in German](https://j-zero.github.io/tio/), with screenshots
+  ([source](docs/index.html)).
 * [4.5 Installation from source](#45-installation-from-source) builds the fork.
 
-![The menu](images/tui-settings.png)
+| | |
+|---|---|
+| ![The menu, the session going on behind it](docs/images/settings.png) | ![The key commands after ctrl-t](docs/images/keys.png) |
+| The menu, the session going on behind it | The key commands after `ctrl-t` |
+| ![The choice of devices](docs/images/picker.png) | ![The demo board](docs/images/demo.png) |
+| `tio` without arguments: port settings and devices | `tio --demo`: a board to try tio on |
+| ![The mappings](docs/images/mappings.png) | ![A wrong baud rate](docs/images/garbled.png) |
+| The mappings | The demo board at a wrong baud rate |
 
 ## 1. Introduction
 
@@ -427,7 +434,7 @@ meanwhile, so the screen and the scrollback are exactly as without the menu.
 The status line shows whether the device is connected, the port settings and
 how many bytes went each way.
 
-![The key commands](images/tui-keys.png)
+![The key commands](docs/images/keys.png)
 
 ### 3.3 Configuration file
 
