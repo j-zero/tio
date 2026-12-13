@@ -1309,6 +1309,34 @@ static void render_hints(GPtrArray *lines, int inner)
     flow_hints(lines, inner, hints, count, break_after);
 }
 
+static int hint_lines(int inner);
+
+/* The most lines render_hints() takes in any tab or state. */
+static int max_hint_lines(int inner)
+{
+    tui_tab_t tab = ui.tab;
+    bool from_prefix = ui.from_prefix, editing = ui.editing;
+    int most = 0;
+
+    ui.from_prefix = false;
+    ui.editing = false;
+    for (int i = 0; i < TUI_TAB_END; i++)
+    {
+        ui.tab = i;
+        most = MAX(most, hint_lines(inner));
+    }
+    ui.from_prefix = true;
+    most = MAX(most, hint_lines(inner));
+    ui.from_prefix = false;
+    ui.editing = true;
+    most = MAX(most, hint_lines(inner));
+
+    ui.tab = tab;
+    ui.from_prefix = from_prefix;
+    ui.editing = editing;
+    return most;
+}
+
 /* How many lines render_hints() takes, to know the room for the list. */
 static int hint_lines(int inner)
 {
@@ -1401,25 +1429,43 @@ static void render(void)
     render_status(lines, inner);
     blank(lines, inner);
 
-    /* Lines below the list: about, message, separator, hints, border. */
-    footer = 4 + 1 + (ui.message[0] != 0) + 1 + hint_lines(inner) + 1;
-    room = MAX(ui.rows - footer, 1);
+    /* The same size for every tab and state, so nothing jumps: the
+     * longest list, a line for messages and the most hint lines. Below the
+     * list: about, message, separator, hints, border. */
+    int hints = max_hint_lines(inner);
+    int longest = 0;
+    for (int i = 0; i < TUI_TAB_END; i++)
+    {
+        longest = MAX(longest, tabs[i].count);
+    }
+    footer = 4 + 1 + 1 + 1 + hints + 1;
+    room = CLAMP(ui.rows - footer, 1, longest);
     first = MAX(ui.selected[ui.tab] + 1 - room, 0);
     /* Keep the heading above the selection in view if possible. */
     if (first > 0 && tab->items[first - 1].kind == ITEM_HEADING && ui.selected[ui.tab] - first + 2 <= room)
     {
         first--;
     }
-    for (int i = first; i < tab->count && i < first + room; i++)
+    for (int i = first; i < first + room; i++)
     {
-        render_item(lines, inner, i);
+        if (i < tab->count)
+        {
+            render_item(lines, inner, i);
+        }
+        else
+        {
+            blank(lines, inner);
+        }
     }
 
     render_about(lines, inner);
-    if (ui.message[0])
     {
         line_t line = line_begin(inner, THEME_BACKGROUND);
-        if (ui.level == TUI_MESSAGE_WARNING)
+        if (ui.message[0] == 0)
+        {
+            /* Kept free, so a message does not move the box. */
+        }
+        else if (ui.level == TUI_MESSAGE_WARNING)
         {
             putf(&line, THEME_ORANGE, " ! %s", ui.message);
         }
@@ -1430,7 +1476,12 @@ static void render(void)
         line_end(lines, &line);
     }
     border(lines, "\xe2\x94\x9c", "", NULL, NULL, "\xe2\x94\xa4", inner);
+    guint before = lines->len;
     render_hints(lines, inner);
+    while ((int) (lines->len - before) < hints)
+    {
+        blank(lines, inner);
+    }
     border(lines, "\xe2\x95\xb0", "", NULL, NULL, "\xe2\x95\xaf", inner);
 
     show(lines, inner);
@@ -1586,8 +1637,40 @@ static struct
 {
     GPtrArray *entries;
     int selected;
+    /* The port setting in focus, or -1: the list of devices. */
+    int setting;
     double next_refresh;
 } pick;
+
+/* The port settings offered before connecting: those of the Settings tab. */
+#define PICK_SETTINGS 5
+static const item_t *const pick_settings = &settings_items[1];
+
+/* Changes a port setting before connecting; there is no port to apply it
+ * to yet. */
+static void pick_change(const item_t *item, int step)
+{
+    switch (item->kind)
+    {
+        case ITEM_BAUDRATE:
+            step_baudrate_quietly(step);
+            break;
+        case ITEM_DATABITS:
+            option.databits = wrap(option.databits, step, 5, 8);
+            break;
+        case ITEM_PARITY:
+            option.parity = wrap(option.parity, step, PARITY_NONE, PARITY_SPACE);
+            break;
+        case ITEM_STOPBITS:
+            option.stopbits = wrap(option.stopbits, step, 1, 2);
+            break;
+        case ITEM_FLOW:
+            option.flow = wrap(option.flow, step, FLOW_NONE, FLOW_SOFT);
+            break;
+        default:
+            break;
+    }
+}
 
 static void pick_entry_free(gpointer data)
 {
@@ -1763,11 +1846,18 @@ static void render_picker(void)
     int count = pick.entries->len;
     int inner, name_width = 6, driver_width = 6, room, first, footer;
     line_t line;
+    static const hint_t edit_hints[] =
+    {
+        { "Enter", "set" },
+        { "Backspace", "delete" },
+        { "Ctrl+U", "clear" },
+        { "Esc", "cancel" },
+    };
     static const hint_t hints[] =
     {
-        { "\xe2\x86\x91\xe2\x86\x93", "device" },
-        { "Enter", "connect" },
-        { "\xe2\x86\x90\xe2\x86\x92", "baud rate" },
+        { "\xe2\x86\x91\xe2\x86\x93", "choose" },
+        { "\xe2\x86\x90\xe2\x86\x92", "change" },
+        { "Enter", "connect, edit" },
         { "Esc/q", "quit" },
         { "1-9", "connect directly" },
         { "d", "demo board" },
@@ -1788,13 +1878,39 @@ static void render_picker(void)
     border(lines, "\xe2\x95\xad", " TIO ", " choose a device ", THEME_CYAN, "\xe2\x95\xae", inner);
 
     line = line_begin(inner, THEME_BACKGROUND);
-    put(&line, THEME_TEXT, " Baud rate  ");
-    put(&line, THEME_PINK, "\xe2\x97\x82 ");
-    putf(&line, THEME_YELLOW, "%d", option.baudrate);
-    put(&line, THEME_PINK, " \xe2\x96\xb8");
-    putf(&line, THEME_COMMENT, "   %d%c%d, flow %s", option.databits, parity_letter(option.parity),
-         option.stopbits, option_flow_to_string(option.flow));
+    put(&line, THEME_CYAN, " PORT");
+    putf(&line, THEME_COMMENT, "   %d %d%c%d", option.baudrate, option.databits,
+         parity_letter(option.parity), option.stopbits);
     line_end(lines, &line);
+    for (int i = 0; i < PICK_SETTINGS; i++)
+    {
+        const item_t *item = &pick_settings[i];
+        bool chosen = i == pick.setting;
+        bool on, boolean;
+        const char *value = item_value(item, &on, &boolean);
+
+        line = line_begin(inner, chosen ? THEME_HIGHLIGHT : THEME_BACKGROUND);
+        put(&line, THEME_PINK, chosen ? " \xe2\x96\xb8 " : "   ");
+        put_column(&line, chosen ? THEME_STRONG : THEME_TEXT, item->label, 16);
+        if (chosen && ui.editing)
+        {
+            put(&line, THEME_YELLOW, ui.edit);
+            put(&line, THEME_BUTTON, " ");
+            putf(&line, THEME_COMMENT, "   now %d", option.baudrate);
+        }
+        else if (chosen)
+        {
+            put(&line, THEME_PINK, "\xe2\x97\x82 ");
+            put(&line, THEME_YELLOW, value);
+            put(&line, THEME_PINK, " \xe2\x96\xb8");
+        }
+        else
+        {
+            put(&line, THEME_TEXT, "  ");
+            put(&line, THEME_YELLOW, value);
+        }
+        line_end(lines, &line);
+    }
     blank(lines, inner);
 
     line = line_begin(inner, THEME_BACKGROUND);
@@ -1804,9 +1920,11 @@ static void render_picker(void)
     put(&line, THEME_CYAN, "DRIVER");
     line_end(lines, &line);
 
-    footer = 4 + 2 + 1 + 1 + (ui.message[0] != 0) + 1 + 2 + 1;
+    /* Border, port, blank, header; below: blank, about, message,
+     * separator, hints, border. */
+    footer = 1 + 1 + PICK_SETTINGS + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1;
     room = MAX(ui.rows - footer, 1);
-    first = MAX(pick.selected + 1 - room, 0);
+    first = pick.setting < 0 ? MAX(pick.selected + 1 - room, 0) : 0;
 
     if (count == 0)
     {
@@ -1817,7 +1935,7 @@ static void render_picker(void)
     for (int i = first; i < count && i < first + room; i++)
     {
         pick_entry_t *entry = pick.entries->pdata[i];
-        bool chosen = i == pick.selected;
+        bool chosen = pick.setting < 0 && i == pick.selected;
         int description_width = inner - 6 - (name_width + 2) - driver_width - 1;
 
         line = line_begin(inner, chosen ? THEME_HIGHLIGHT : THEME_BACKGROUND);
@@ -1837,15 +1955,24 @@ static void render_picker(void)
         line_end(lines, &line);
     }
 
-    line = line_begin(inner, pick.selected == count ? THEME_HIGHLIGHT : THEME_BACKGROUND);
-    put(&line, THEME_PINK, pick.selected == count ? " \xe2\x96\xb8" : "  ");
+    bool demo_chosen = pick.setting < 0 && pick.selected == count;
+    line = line_begin(inner, demo_chosen ? THEME_HIGHLIGHT : THEME_BACKGROUND);
+    put(&line, THEME_PINK, demo_chosen ? " \xe2\x96\xb8" : "  ");
     put(&line, THEME_GREEN, "  +  demo board");
-    put(&line, pick.selected == count ? THEME_TEXT : THEME_COMMENT, "      a simulated device, to try tio");
+    put(&line, demo_chosen ? THEME_TEXT : THEME_COMMENT, "      a simulated device, to try tio");
     line_end(lines, &line);
 
     blank(lines, inner);
     line = line_begin(inner, THEME_BACKGROUND);
-    if (pick.selected < count)
+    if (ui.editing)
+    {
+        put(&line, THEME_COMMENT, " Type a baud rate, for example 74880");
+    }
+    else if (pick.setting >= 0)
+    {
+        putf(&line, THEME_COMMENT, " %s", pick_settings[pick.setting].help);
+    }
+    else if (pick.selected < count)
     {
         putf(&line, THEME_COMMENT, " %s", ((pick_entry_t *) pick.entries->pdata[pick.selected])->details);
     }
@@ -1855,21 +1982,56 @@ static void render_picker(void)
     }
     line_end(lines, &line);
 
-    if (ui.message[0])
+    line = line_begin(inner, THEME_BACKGROUND);
+    if (ui.message[0] && ui.level == TUI_MESSAGE_WARNING)
     {
-        line = line_begin(inner, THEME_BACKGROUND);
         putf(&line, THEME_ORANGE, " ! %s", ui.message);
-        line_end(lines, &line);
     }
+    else if (ui.message[0])
+    {
+        putf(&line, THEME_GREEN, " \xe2\x80\xba %s", ui.message);
+    }
+    line_end(lines, &line);
 
     border(lines, "\xe2\x94\x9c", "", NULL, NULL, "\xe2\x94\xa4", inner);
-    flow_hints(lines, inner, hints, G_N_ELEMENTS(hints), 3);
+    guint before = lines->len;
+    if (ui.editing)
+    {
+        flow_hints(lines, inner, edit_hints, G_N_ELEMENTS(edit_hints), -1);
+    }
+    else
+    {
+        flow_hints(lines, inner, hints, G_N_ELEMENTS(hints), 3);
+    }
+    while (lines->len - before < 2)
+    {
+        blank(lines, inner);
+    }
     border(lines, "\xe2\x95\xb0", "", NULL, NULL, "\xe2\x95\xaf", inner);
 
     show(lines, inner);
 }
 
 /* Returns the device to connect to, "" for the demo board, NULL to quit. */
+/* Up or down through the port settings, the devices and the demo board. */
+static void pick_move(int step)
+{
+    int count = pick.entries->len;
+    int total = PICK_SETTINGS + count + 1;
+    int at = pick.setting >= 0 ? pick.setting : PICK_SETTINGS + pick.selected;
+
+    at = (at + step + total) % total;
+    if (at < PICK_SETTINGS)
+    {
+        pick.setting = at;
+    }
+    else
+    {
+        pick.setting = -1;
+        pick.selected = at - PICK_SETTINGS;
+    }
+}
+
 static char *pick_key(tui_key_t key, char c, bool *done)
 {
     int count = pick.entries->len;
@@ -1877,27 +2039,54 @@ static char *pick_key(tui_key_t key, char c, bool *done)
     *done = false;
     ui.message[0] = 0;
 
+    if (ui.editing)
+    {
+        edit_key(key, c);
+        return NULL;
+    }
+
     switch (key)
     {
         case KEY_UP:
-            pick.selected = (pick.selected + count) % (count + 1);
+            pick_move(-1);
             break;
         case KEY_DOWN:
-            pick.selected = (pick.selected + 1) % (count + 1);
+            pick_move(1);
             break;
         case KEY_HOME:
         case KEY_PAGE_UP:
-            pick.selected = 0;
+            pick.setting = 0;
             break;
         case KEY_END:
         case KEY_PAGE_DOWN:
+            pick.setting = -1;
             pick.selected = count;
             break;
         case KEY_LEFT:
         case KEY_RIGHT:
-            step_baudrate_quietly(key == KEY_LEFT ? -1 : 1);
+            if (pick.setting >= 0)
+            {
+                pick_change(&pick_settings[pick.setting], key == KEY_LEFT ? -1 : 1);
+            }
+            else
+            {
+                step_baudrate_quietly(key == KEY_LEFT ? -1 : 1);
+            }
             break;
         case KEY_ENTER:
+            if (pick.setting >= 0)
+            {
+                if (pick_settings[pick.setting].kind == ITEM_BAUDRATE)
+                {
+                    ui.editing = true;
+                    ui.edit[0] = 0;
+                }
+                else
+                {
+                    pick_change(&pick_settings[pick.setting], 1);
+                }
+                break;
+            }
             *done = true;
             return pick.selected < count ? g_strdup(((pick_entry_t *) pick.entries->pdata[pick.selected])->path)
                                          : g_strdup("");
@@ -1963,6 +2152,8 @@ char *tui_pick_device(bool *demo)
 
     pick.entries = NULL;
     pick.selected = 0;
+    pick.setting = -1;
+    ui.editing = false;
     pick_refresh();
     pick.next_refresh = g_get_monotonic_time() / 1e6 + 1.0;
 

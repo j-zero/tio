@@ -132,14 +132,14 @@ tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</sp
 <div class="grid">
   <div class="card"><h4>Beschreibung</h4><p>USB-Geräte stehen mit dem, was sie über sich melden, z. B. <code>FTDI FT232R USB UART</code> oder <code>Silicon Labs CP2102 USB to UART Bridge Controller</code>, daneben der Treiber.</p></div>
   <div class="card"><h4>Details</h4><p>Unter der Liste: Pfad, USB-ID (<code>0403:6001</code>), Seriennummer, Topology-ID und seit wann das Gerät da ist.</p></div>
-  <div class="card"><h4>Baudrate</h4><p>Mit <kbd>←</kbd> <kbd>→</kbd> wählst du sie schon vor dem Verbinden. <code>tio -b 9600</code> startet die Auswahl bei 9600.</p></div>
+  <div class="card"><h4>Port-Einstellungen</h4><p>Über der Liste stehen Baudrate, Datenbits, Parität, Stoppbits und Flusskontrolle. <kbd>←</kbd> <kbd>→</kbd> ändert sie, <kbd>Enter</kbd> auf der Baudrate nimmt jede Zahl. <code>tio -b 9600</code> startet bei 9600; was du hier änderst, gilt auch gegenüber einem Profil.</p></div>
 </div>
 <table>
   <tr><th>Taste</th><th>Wirkung</th></tr>
-  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Gerät wählen</td></tr>
-  <tr><td><kbd>Enter</kbd></td><td>Mit dem gewählten Gerät verbinden</td></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Port-Einstellung oder Gerät wählen</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Port-Einstellung ändern (auf einem Gerät: die Baudrate)</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Mit dem gewählten Gerät verbinden; auf der Baudrate: beliebige Rate eintippen</td></tr>
   <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Direkt mit Gerät Nummer 1 bis 9 verbinden</td></tr>
-  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Baudrate ändern</td></tr>
   <tr><td><kbd>d</kbd></td><td>Das Demo-Board</td></tr>
   <tr><td><kbd>Esc</kbd>, <kbd>q</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Beenden</td></tr>
 </table>

@@ -56,11 +56,12 @@ int main(int argc, char *argv[])
         return status;
     }
 
-    /* Without a device: choose one, or the demo board */
-    int chosen_baudrate = 0;
+    /* Without a device: choose one, or the demo board, and the port
+     * settings. What was changed there wins over a profile. */
+    struct option_t before = option, chosen = option;
+    bool picked = false;
     if (strlen(option.target) == 0 && !option.demo)
     {
-        int baudrate = option.baudrate;
         bool demo;
         char *device = tui_pick_device(&demo);
 
@@ -73,10 +74,8 @@ int main(int argc, char *argv[])
         {
             option.target = device;
         }
-        if (option.baudrate != baudrate)
-        {
-            chosen_baudrate = option.baudrate;
-        }
+        picked = true;
+        chosen = option;
     }
 
     /* Parse configuration file */
@@ -85,10 +84,28 @@ int main(int argc, char *argv[])
     /* Parse command-line options (2nd pass) */
     options_parse_final(argc, argv);
 
-    /* The baud rate chosen with the device wins over a profile */
-    if (chosen_baudrate > 0)
+    if (picked)
     {
-        option.baudrate = chosen_baudrate;
+        if (chosen.baudrate != before.baudrate)
+        {
+            option.baudrate = chosen.baudrate;
+        }
+        if (chosen.databits != before.databits)
+        {
+            option.databits = chosen.databits;
+        }
+        if (chosen.parity != before.parity)
+        {
+            option.parity = chosen.parity;
+        }
+        if (chosen.stopbits != before.stopbits)
+        {
+            option.stopbits = chosen.stopbits;
+        }
+        if (chosen.flow != before.flow)
+        {
+            option.flow = chosen.flow;
+        }
     }
 
     /* The demo board lives on a pseudo terminal of its own */

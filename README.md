@@ -319,7 +319,8 @@ KORAD KD3305P V4.2 SN:32475045
 #### 3.1.2 Choosing a device
 
 Started on a terminal without a device, profile or topology ID, tio shows the
-serial devices to choose from, the newest first. USB devices are described by
+serial devices to choose from, the newest first, and above them the port
+settings: baud rate, data bits, parity, stop bits and flow control. USB devices are described by
 what they report about themselves, for example `FTDI FT232R USB UART`; below the
 list are the path, the USB vendor and product ID, the serial number, the
 topology ID and how long the device has been there. The list follows plugging
@@ -327,14 +328,15 @@ devices in and out.
 
 | Key | Effect |
 |---|---|
-| `↑` `↓` | select a device |
-| `Enter`, `1`-`9` | connect to the selected or numbered device |
-| `←` `→` | choose the baud rate |
+| `↑` `↓` | select a port setting or a device |
+| `←` `→` | change the port setting (on a device: the baud rate) |
+| `Enter` | connect to the selected device; on the baud rate: type any rate |
+| `1`-`9` | connect to the numbered device |
 | `d` | the demo board |
 | `Esc`, `q`, `Ctrl+C` | quit |
 
 Other options still apply, for example `tio -b 9600` starts the choice at 9600
-baud. When stdin or stdout is no terminal, tio without arguments prints its help
+baud. What is changed in the choice wins over a configuration profile. When stdin or stdout is no terminal, tio without arguments prints its help
 as before.
 
 #### 3.1.3 Demo board
