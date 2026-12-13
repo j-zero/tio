@@ -28,6 +28,7 @@ tio_sources = [
   'fs.c',
   'readline.c',
   'tui.c',
+  'demo.c',
   version_h
 ]
 
@@ -44,6 +45,7 @@ endif
 
 tio_dep = [
   dependency('threads', required: true),
+  meson.get_compiler('c').find_library('m', required: false),
   dependency('glib-2.0', required: true),
   lua_dep
 ]

@@ -24,11 +24,13 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <termios.h>
+#include <sys/select.h>
 #include <glib.h>
 #include "options.h"
 #include "tty.h"
 #include "log.h"
 #include "theme.h"
+#include "fs.h"
 #include "tui.h"
 
 /* In tty.c; tty.h cannot name output_mode_t. */
@@ -363,7 +365,10 @@ static void apply_port(void)
                 option.stopbits, option_flow_to_string(option.flow));
 }
 
-static void step_baudrate(int step)
+static void apply_port(void);
+
+/* The next standard baud rate up or down, wrapping around; 0 if none. */
+static int next_baudrate(int step)
 {
     int count = G_N_ELEMENTS(standard_baudrates);
     int found = -1;
@@ -403,10 +408,27 @@ static void step_baudrate(int step)
         }
     }
 
+    return found > 0 ? found : 0;
+}
+
+static void step_baudrate(int step)
+{
+    int found = next_baudrate(step);
+
     if (found > 0)
     {
         option.baudrate = found;
         apply_port();
+    }
+}
+
+static void step_baudrate_quietly(int step)
+{
+    int found = next_baudrate(step);
+
+    if (found > 0)
+    {
+        option.baudrate = found;
     }
 }
 
@@ -1138,14 +1160,46 @@ typedef struct
     const char *effect;
 } hint_t;
 
-/* Key and effect pairs, flowed into as many lines as they need. */
+/* Key and effect pairs, flowed into as many lines as they need; after the
+ * pair `break_after` a new line starts in any case. */
+static void flow_hints(GPtrArray *lines, int inner, const hint_t *hints, int count, int break_after)
+{
+    line_t line = line_begin(inner, THEME_BACKGROUND);
+
+    for (int i = 0; i < count; i++)
+    {
+        int needed = 1 + width(hints[i].key) + 1 + width(hints[i].effect) + 2;
+
+        if (needed > line.room && line.room < inner)
+        {
+            line_end(lines, &line);
+            line = line_begin(inner, THEME_BACKGROUND);
+        }
+        putf(&line, THEME_CYAN, " %s", hints[i].key);
+        putf(&line, THEME_COMMENT, " %s  ", hints[i].effect);
+        if (i == break_after && i < count - 1)
+        {
+            line_end(lines, &line);
+            line = line_begin(inner, THEME_BACKGROUND);
+        }
+    }
+    if (line.room < inner)
+    {
+        line_end(lines, &line);
+    }
+    else
+    {
+        g_string_free(line.text, true);
+    }
+}
+
 static void render_hints(GPtrArray *lines, int inner)
 {
     hint_t hints[12];
     int count = 0;
-    line_t line;
 
 #define HINT(k, e) hints[count++] = (hint_t) { k, e }
+    int break_after = -1;
     if (ui.editing)
     {
         HINT("Enter", "set");
@@ -1173,39 +1227,14 @@ static void render_hints(GPtrArray *lines, int inner)
         }
         HINT("Tab", "next tab");
         HINT("Esc/q", "close");
+        break_after = count - 1;
         HINT("1-3", "tab");
         HINT("?", "keys");
         HINT("b c e f \xe2\x80\xa6", "key commands, as after the prefix");
     }
 #undef HINT
 
-    line = line_begin(inner, THEME_BACKGROUND);
-    for (int i = 0; i < count; i++)
-    {
-        int needed = 1 + width(hints[i].key) + 1 + width(hints[i].effect) + 2;
-
-        if (needed > line.room && line.room < inner)
-        {
-            line_end(lines, &line);
-            line = line_begin(inner, THEME_BACKGROUND);
-        }
-        putf(&line, THEME_CYAN, " %s", hints[i].key);
-        putf(&line, THEME_COMMENT, " %s  ", hints[i].effect);
-        /* After the movement keys a new line starts, as in spuk. */
-        if (!ui.editing && hints[i].key[0] == 'E' && hints[i].key[1] == 's')
-        {
-            line_end(lines, &line);
-            line = line_begin(inner, THEME_BACKGROUND);
-        }
-    }
-    if (line.room < inner)
-    {
-        line_end(lines, &line);
-    }
-    else
-    {
-        g_string_free(line.text, true);
-    }
+    flow_hints(lines, inner, hints, count, break_after);
 }
 
 /* How many lines render_hints() takes, to know the room for the list. */
@@ -1236,12 +1265,33 @@ static void terminal_size(int *rows, int *cols)
     }
 }
 
+/* Draws the lines as a box in the middle of the screen, and frees them. */
+static void show(GPtrArray *lines, int inner)
+{
+    GString *screen = g_string_new(NULL);
+    int top = MAX(ui.rows - (int) lines->len, 0) / 2 + 1;
+    int left = MAX(ui.cols - (inner + 2), 0) / 2 + 1;
+
+    /* Synchronized update, so the terminal shows no half drawn box. */
+    g_string_append(screen, "\x1b[?2026h\x1b[0m\x1b[2J");
+    for (guint i = 0; i < lines->len && (int) i < ui.rows; i++)
+    {
+        g_string_append_printf(screen, "\x1b[%d;%dH%s", top + i, left, (char *) lines->pdata[i]);
+    }
+    g_string_append(screen, "\x1b[?2026l");
+
+    fwrite(screen->str, 1, screen->len, stdout);
+    fflush(stdout);
+
+    g_string_free(screen, true);
+    g_ptr_array_free(lines, true);
+}
+
 static void render(void)
 {
     GPtrArray *lines = g_ptr_array_new_with_free_func(g_free);
-    GString *screen = g_string_new(NULL);
     const tab_t *tab = &tabs[ui.tab];
-    int inner, room, first, top, left, footer;
+    int inner, room, first, footer;
     char note[PATH_MAX + 8];
     int state;
 
@@ -1298,22 +1348,7 @@ static void render(void)
     render_hints(lines, inner);
     border(lines, "\xe2\x95\xb0", "", NULL, NULL, "\xe2\x95\xaf", inner);
 
-    top = MAX(ui.rows - (int) lines->len, 0) / 2 + 1;
-    left = MAX(ui.cols - (inner + 2), 0) / 2 + 1;
-
-    /* Synchronized update, so the terminal shows no half drawn box. */
-    g_string_append(screen, "\x1b[?2026h\x1b[0m\x1b[2J");
-    for (guint i = 0; i < lines->len && (int) i < ui.rows; i++)
-    {
-        g_string_append_printf(screen, "\x1b[%d;%dH%s", top + i, left, (char *) lines->pdata[i]);
-    }
-    g_string_append(screen, "\x1b[?2026l");
-
-    fwrite(screen->str, 1, screen->len, stdout);
-    fflush(stdout);
-
-    g_string_free(screen, true);
-    g_ptr_array_free(lines, true);
+    show(lines, inner);
 }
 
 /*************************************************************************/
@@ -1422,4 +1457,456 @@ void tui_message(tui_message_t level, const char *format, ...)
 
     ui.level = level;
     ui.dirty = true;
+}
+
+/*************************************************************************/
+/* Choosing a device                                                     */
+/*************************************************************************/
+
+typedef struct
+{
+    char *path;
+    char *name;
+    char *description;
+    char *details;
+    char *driver;
+} pick_entry_t;
+
+static struct
+{
+    GPtrArray *entries;
+    int selected;
+    double next_refresh;
+} pick;
+
+static void pick_entry_free(gpointer data)
+{
+    pick_entry_t *entry = data;
+
+    g_free(entry->path);
+    g_free(entry->name);
+    g_free(entry->description);
+    g_free(entry->details);
+    g_free(entry->driver);
+    g_free(entry);
+}
+
+/* What the USB device behind a tty says about itself. */
+static bool usb_info(const char *name, char *manufacturer, char *product,
+                     char *ids, char *serial, size_t size)
+{
+    char link[PATH_MAX];
+    char vendor[16] = "", model[16] = "";
+    char *dir;
+
+    snprintf(link, sizeof(link), "/sys/class/tty/%s/device", name);
+    dir = realpath(link, NULL);
+    if (dir == NULL)
+    {
+        return false;
+    }
+
+    /* Up from the interface to the device, which knows its IDs. */
+    for (int depth = 0; depth < 6 && strlen(dir) > strlen("/sys/devices"); depth++)
+    {
+        if (fs_read_file_stripped(vendor, sizeof(vendor), "%s/idVendor", dir) > 0)
+        {
+            fs_read_file_stripped(model, sizeof(model), "%s/idProduct", dir);
+            if (fs_read_file_stripped(manufacturer, size, "%s/manufacturer", dir) <= 0)
+            {
+                manufacturer[0] = 0;
+            }
+            if (fs_read_file_stripped(product, size, "%s/product", dir) <= 0)
+            {
+                product[0] = 0;
+            }
+            if (fs_read_file_stripped(serial, size, "%s/serial", dir) <= 0)
+            {
+                serial[0] = 0;
+            }
+            snprintf(ids, size, "%s:%s", vendor, model);
+            free(dir);
+            return true;
+        }
+        *strrchr(dir, '/') = 0;
+    }
+    free(dir);
+    return false;
+}
+
+static char *age(double seconds)
+{
+    if (seconds < 60)
+    {
+        return g_strdup_printf("%d s", (int) seconds);
+    }
+    if (seconds < 3600)
+    {
+        return g_strdup_printf("%d min", (int) (seconds / 60));
+    }
+    if (seconds < 86400)
+    {
+        return g_strdup_printf("%d h", (int) (seconds / 3600));
+    }
+    return g_strdup_printf("%d days", (int) (seconds / 86400));
+}
+
+static pick_entry_t *pick_entry_new(const device_t *device)
+{
+    pick_entry_t *entry = g_new0(pick_entry_t, 1);
+    char manufacturer[128], product[128], ids[32], serial[128];
+    const char *slash = strrchr(device->path, '/');
+    GString *details = g_string_new(device->path);
+    char *since = age(device->uptime);
+
+    entry->path = g_strdup(device->path);
+    entry->name = g_strdup(slash ? slash + 1 : device->path);
+    entry->driver = g_strdup(device->driver);
+
+    if (usb_info(entry->name, manufacturer, product, ids, serial, sizeof(manufacturer)))
+    {
+        if (product[0] == 0)
+        {
+            g_strlcpy(product, device->description, sizeof(product));
+        }
+        /* "FTDI FT232R USB UART", but not "Arduino LLC Arduino LLC Uno" */
+        if (manufacturer[0] && strncasecmp(product, manufacturer, strlen(manufacturer)) != 0)
+        {
+            entry->description = g_strdup_printf("%s %s", manufacturer, product);
+        }
+        else
+        {
+            entry->description = g_strdup(product[0] ? product : "USB serial device");
+        }
+        g_string_append_printf(details, " \xc2\xb7 USB %s", ids);
+        if (serial[0])
+        {
+            g_string_append_printf(details, " \xc2\xb7 S/N %s", serial);
+        }
+    }
+    else
+    {
+        entry->description = g_strdup(device->description[0] ? device->description : "serial port");
+    }
+
+    if (device->tid[0])
+    {
+        g_string_append_printf(details, " \xc2\xb7 TID %s", device->tid);
+    }
+    g_string_append_printf(details, " \xc2\xb7 since %s", since);
+    g_free(since);
+    entry->details = g_string_free(details, false);
+    return entry;
+}
+
+/* Searches again, keeping the same device selected. */
+static void pick_refresh(void)
+{
+    GPtrArray *entries = g_ptr_array_new_with_free_func(pick_entry_free);
+    char *chosen = NULL;
+    GList *list;
+
+    if (pick.entries && pick.selected < (int) pick.entries->len)
+    {
+        chosen = g_strdup(((pick_entry_t *) pick.entries->pdata[pick.selected])->path);
+    }
+    else if (pick.entries)
+    {
+        /* The demo board stays selected. */
+        pick.selected = -1;
+    }
+
+    /* Newest first: the device just plugged in is on top. */
+    list = tty_search_for_serial_devices();
+    for (GList *iter = g_list_last(list); iter != NULL; iter = g_list_previous(iter))
+    {
+        g_ptr_array_add(entries, pick_entry_new(iter->data));
+    }
+
+    if (pick.entries)
+    {
+        g_ptr_array_free(pick.entries, true);
+    }
+    pick.entries = entries;
+
+    if (pick.selected == -1)
+    {
+        pick.selected = entries->len;
+    }
+    else
+    {
+        pick.selected = 0;
+        for (guint i = 0; chosen && i < entries->len; i++)
+        {
+            if (strcmp(((pick_entry_t *) entries->pdata[i])->path, chosen) == 0)
+            {
+                pick.selected = i;
+            }
+        }
+    }
+    g_free(chosen);
+}
+
+static void render_picker(void)
+{
+    GPtrArray *lines = g_ptr_array_new_with_free_func(g_free);
+    int count = pick.entries->len;
+    int inner, name_width = 6, driver_width = 6, room, first, footer;
+    line_t line;
+    static const hint_t hints[] =
+    {
+        { "\xe2\x86\x91\xe2\x86\x93", "device" },
+        { "Enter", "connect" },
+        { "\xe2\x86\x90\xe2\x86\x92", "baud rate" },
+        { "Esc/q", "quit" },
+        { "1-9", "connect directly" },
+        { "d", "demo board" },
+    };
+
+    terminal_size(&ui.rows, &ui.cols);
+    inner = CLAMP(ui.cols - 4, 1, 76);
+
+    for (int i = 0; i < count; i++)
+    {
+        pick_entry_t *entry = pick.entries->pdata[i];
+        name_width = MAX(name_width, width(entry->name));
+        driver_width = MAX(driver_width, width(entry->driver));
+    }
+    name_width = MIN(name_width, 16);
+    driver_width = MIN(driver_width, 12);
+
+    border(lines, "\xe2\x95\xad", " TIO ", " choose a device ", THEME_CYAN, "\xe2\x95\xae", inner);
+
+    line = line_begin(inner, THEME_BACKGROUND);
+    put(&line, THEME_TEXT, " Baud rate  ");
+    put(&line, THEME_PINK, "\xe2\x97\x82 ");
+    putf(&line, THEME_YELLOW, "%d", option.baudrate);
+    put(&line, THEME_PINK, " \xe2\x96\xb8");
+    putf(&line, THEME_COMMENT, "   %d%c%d, flow %s", option.databits, parity_letter(option.parity),
+         option.stopbits, option_flow_to_string(option.flow));
+    line_end(lines, &line);
+    blank(lines, inner);
+
+    line = line_begin(inner, THEME_BACKGROUND);
+    put(&line, THEME_CYAN, "      ");
+    put_column(&line, THEME_CYAN, "DEVICE", name_width + 2);
+    put_column(&line, THEME_CYAN, "DESCRIPTION", inner - 6 - (name_width + 2) - driver_width - 1);
+    put(&line, THEME_CYAN, "DRIVER");
+    line_end(lines, &line);
+
+    footer = 4 + 2 + 1 + 1 + (ui.message[0] != 0) + 1 + 2 + 1;
+    room = MAX(ui.rows - footer, 1);
+    first = MAX(pick.selected + 1 - room, 0);
+
+    if (count == 0)
+    {
+        line = line_begin(inner, THEME_BACKGROUND);
+        put(&line, THEME_COMMENT, "      No serial device found yet, the list follows plugging in");
+        line_end(lines, &line);
+    }
+    for (int i = first; i < count && i < first + room; i++)
+    {
+        pick_entry_t *entry = pick.entries->pdata[i];
+        bool chosen = i == pick.selected;
+        int description_width = inner - 6 - (name_width + 2) - driver_width - 1;
+
+        line = line_begin(inner, chosen ? THEME_HIGHLIGHT : THEME_BACKGROUND);
+        put(&line, THEME_PINK, chosen ? " \xe2\x96\xb8" : "  ");
+        if (i < 9)
+        {
+            putf(&line, THEME_PURPLE, "%2d  ", i + 1);
+        }
+        else
+        {
+            put(&line, THEME_PURPLE, "    ");
+        }
+        put_column(&line, THEME_STRONG, entry->name, name_width + 2);
+        put_column(&line, THEME_YELLOW, entry->description, description_width);
+        put(&line, chosen ? THEME_TEXT : THEME_COMMENT, " ");
+        put(&line, chosen ? THEME_TEXT : THEME_COMMENT, entry->driver);
+        line_end(lines, &line);
+    }
+
+    line = line_begin(inner, pick.selected == count ? THEME_HIGHLIGHT : THEME_BACKGROUND);
+    put(&line, THEME_PINK, pick.selected == count ? " \xe2\x96\xb8" : "  ");
+    put(&line, THEME_GREEN, "  +  demo board");
+    put(&line, pick.selected == count ? THEME_TEXT : THEME_COMMENT, "      a simulated device, to try tio");
+    line_end(lines, &line);
+
+    blank(lines, inner);
+    line = line_begin(inner, THEME_BACKGROUND);
+    if (pick.selected < count)
+    {
+        putf(&line, THEME_COMMENT, " %s", ((pick_entry_t *) pick.entries->pdata[pick.selected])->details);
+    }
+    else
+    {
+        put(&line, THEME_COMMENT, " Boots like a small board and answers on a shell, 115200 8N1");
+    }
+    line_end(lines, &line);
+
+    if (ui.message[0])
+    {
+        line = line_begin(inner, THEME_BACKGROUND);
+        putf(&line, THEME_ORANGE, " ! %s", ui.message);
+        line_end(lines, &line);
+    }
+
+    border(lines, "\xe2\x94\x9c", "", NULL, NULL, "\xe2\x94\xa4", inner);
+    flow_hints(lines, inner, hints, G_N_ELEMENTS(hints), 3);
+    border(lines, "\xe2\x95\xb0", "", NULL, NULL, "\xe2\x95\xaf", inner);
+
+    show(lines, inner);
+}
+
+/* Returns the device to connect to, "" for the demo board, NULL to quit. */
+static char *pick_key(tui_key_t key, char c, bool *done)
+{
+    int count = pick.entries->len;
+
+    *done = false;
+    ui.message[0] = 0;
+
+    switch (key)
+    {
+        case KEY_UP:
+            pick.selected = (pick.selected + count) % (count + 1);
+            break;
+        case KEY_DOWN:
+            pick.selected = (pick.selected + 1) % (count + 1);
+            break;
+        case KEY_HOME:
+        case KEY_PAGE_UP:
+            pick.selected = 0;
+            break;
+        case KEY_END:
+        case KEY_PAGE_DOWN:
+            pick.selected = count;
+            break;
+        case KEY_LEFT:
+        case KEY_RIGHT:
+            step_baudrate_quietly(key == KEY_LEFT ? -1 : 1);
+            break;
+        case KEY_ENTER:
+            *done = true;
+            return pick.selected < count ? g_strdup(((pick_entry_t *) pick.entries->pdata[pick.selected])->path)
+                                         : g_strdup("");
+        case KEY_ESCAPE:
+        case KEY_PREFIX:
+            *done = true;
+            return NULL;
+        case KEY_CHAR:
+            if (c == 'q' || c == 'Q')
+            {
+                *done = true;
+                return NULL;
+            }
+            if (c == 'd' || c == 'D')
+            {
+                *done = true;
+                return g_strdup("");
+            }
+            if (c >= '1' && c <= '9')
+            {
+                if (c - '1' < count)
+                {
+                    *done = true;
+                    return g_strdup(((pick_entry_t *) pick.entries->pdata[c - '1'])->path);
+                }
+                ui.message[0] = 0;
+                snprintf(ui.message, sizeof(ui.message), "There is no device %c.", c);
+            }
+            break;
+        case KEY_NONE:
+            /* Ctrl+C arrives as a byte of its own, see tui_pick_device(). */
+            break;
+        default:
+            break;
+    }
+    return NULL;
+}
+
+char *tui_pick_device(bool *demo)
+{
+    struct termios saved, raw;
+    char *result = NULL;
+    bool done = false;
+
+    *demo = false;
+
+    if (tcgetattr(STDIN_FILENO, &saved) != 0)
+    {
+        return NULL;
+    }
+    raw = saved;
+    cfmakeraw(&raw);
+    tcsetattr(STDIN_FILENO, TCSANOW, &raw);
+
+    if (!ui.restore_registered)
+    {
+        atexit(restore);
+        ui.restore_registered = true;
+    }
+    fputs("\x1b[?1049h\x1b[?25l\x1b[?7l", stdout);
+    tui_active = true;
+    ui.message[0] = 0;
+
+    pick.entries = NULL;
+    pick.selected = 0;
+    pick_refresh();
+    pick.next_refresh = g_get_monotonic_time() / 1e6 + 1.0;
+
+    while (!done)
+    {
+        fd_set fds;
+        struct timeval tv = { 0, 250000 };
+        char buffer[64];
+        ssize_t count;
+
+        render_picker();
+
+        FD_ZERO(&fds);
+        FD_SET(STDIN_FILENO, &fds);
+        if (select(STDIN_FILENO + 1, &fds, NULL, NULL, &tv) > 0)
+        {
+            count = read(STDIN_FILENO, buffer, sizeof(buffer));
+            if (count <= 0)
+            {
+                break;
+            }
+            for (ssize_t used = 0; used < count && !done;)
+            {
+                tui_key_t key;
+                char c;
+
+                if (buffer[used] == 0x03 || buffer[used] == 0x04)
+                {
+                    /* Ctrl+C, Ctrl+D */
+                    done = true;
+                    break;
+                }
+                used += next_key(buffer + used, count - used, &key, &c);
+                result = pick_key(key, c, &done);
+            }
+        }
+
+        if (g_get_monotonic_time() / 1e6 >= pick.next_refresh)
+        {
+            pick_refresh();
+            pick.next_refresh = g_get_monotonic_time() / 1e6 + 1.0;
+        }
+    }
+
+    restore();
+    tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+    g_ptr_array_free(pick.entries, true);
+    pick.entries = NULL;
+
+    if (result != NULL && result[0] == 0)
+    {
+        g_free(result);
+        *demo = true;
+        return NULL;
+    }
+    return result;
 }

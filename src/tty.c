@@ -76,6 +76,7 @@
 #include "fs.h"
 #include "readline.h"
 #include "tui.h"
+#include "demo.h"
 
 /* tty device listing configuration */
 
@@ -1874,6 +1875,8 @@ GList *tty_search_for_serial_devices(void)
         }
     }
 
+    closedir(dir);
+
     if (g_list_length(device_list) == 0)
     {
         // Return NULL if no serial devices found
@@ -1882,8 +1885,6 @@ GList *tty_search_for_serial_devices(void)
 
     // Sort device list device with respect to uptime
     device_list = g_list_sort(device_list, compare_uptime);
-
-    closedir(dir);
 
     return device_list;
 }
@@ -2180,6 +2181,8 @@ GList *tty_search_for_serial_devices(void)
         }
     }
 
+    closedir(dir);
+
     if (g_list_length(device_list) == 0)
     {
         // Return NULL if no serial devices found
@@ -2188,8 +2191,6 @@ GList *tty_search_for_serial_devices(void)
 
     // Sort device list device with respect to uptime
     device_list = g_list_sort(device_list, compare_uptime);
-
-    closedir(dir);
 
     return device_list;
 }
@@ -2938,6 +2939,12 @@ int tty_connect(void)
             tio_error_printf_silent("Could not set baudrate speed (%s)", strerror(errno));
             goto error_setspeed;
         }
+    }
+
+    /* The demo board boots once tio listens */
+    if (option.demo)
+    {
+        demo_connected();
     }
 
     /* If stdin is a pipe forward all input to tty device */

@@ -106,6 +106,7 @@ struct option_t
     bool map_o_nulbrk;
     bool map_i_msb2lsb;
     bool map_o_ign_cr;
+    bool demo;
 };
 
 extern struct option_t option;

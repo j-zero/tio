@@ -54,6 +54,11 @@ void tui_tick(void);
 
 char tui_take_command(void);
 
+/* Before connecting: lets the user choose a serial device, or the demo board.
+ * Returns the path of the device (to be freed with g_free), or NULL; NULL
+ * with *demo true means the demo board, with *demo false quitting. */
+char *tui_pick_device(bool *demo);
+
 /* Shows a message in the overlay instead of printing it. */
 void tui_message(tui_message_t level, const char *format, ...)
     __attribute__((format(printf, 2, 3)));

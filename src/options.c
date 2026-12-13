@@ -59,6 +59,7 @@ enum opt_t
     OPT_EXCLUDE_DRIVERS,
     OPT_EXCLUDE_TIDS,
     OPT_EXEC,
+    OPT_DEMO,
 };
 
 /* Default options */
@@ -171,6 +172,7 @@ void option_print_help(char *argv[])
     printf("      --script-file <filename>           Run script from file\n");
     printf("      --script-run once|always|never     Run script on connect (default: always)\n");
     printf("      --exec <command>                   Execute shell command with I/O redirected to device\n");
+    printf("      --demo                             Connect to a simulated device, to try tio\n");
     printf("      --complete-profiles                Prints profiles (for shell completion)\n");
     printf("  -v, --version                          Display version\n");
     printf("  -h, --help                             Display help\n");
@@ -868,7 +870,8 @@ void options_parse(int argc, char *argv[])
 {
     int c;
 
-    if (argc == 1)
+    /* On a terminal tio offers the devices to choose from instead */
+    if (argc == 1 && !(isatty(STDIN_FILENO) && isatty(STDOUT_FILENO)))
     {
         option_print_help(argv);
         exit(EXIT_SUCCESS);
@@ -928,6 +931,7 @@ void options_parse(int argc, char *argv[])
             {"script-file",          required_argument, 0, OPT_SCRIPT_FILE         },
             {"script-run",           required_argument, 0, OPT_SCRIPT_RUN          },
             {"exec",                 required_argument, 0, OPT_EXEC                },
+            {"demo",                 no_argument,       0, OPT_DEMO                },
             {"version",              no_argument,       0, 'v'                     },
             {"help",                 no_argument,       0, 'h'                     },
             {"complete-profiles",    no_argument,       0, OPT_COMPLETE_PROFILES   },
@@ -1115,6 +1119,10 @@ void options_parse(int argc, char *argv[])
                 exit(EXIT_SUCCESS);
                 break;
 
+            case OPT_DEMO:
+                option.demo = true;
+                break;
+
             case OPT_COMPLETE_PROFILES:
                 option.complete_profiles = true;
                 break;
@@ -1145,6 +1153,14 @@ void options_parse(int argc, char *argv[])
     }
 
     if (option.auto_connect != AUTO_CONNECT_DIRECT)
+    {
+        return;
+    }
+
+    /* Without a target the demo board needs none, and on a terminal tio
+     * offers the devices to choose from */
+    if (strlen(option.target) == 0 &&
+        (option.demo || (isatty(STDIN_FILENO) && isatty(STDOUT_FILENO))))
     {
         return;
     }

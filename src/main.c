@@ -32,6 +32,9 @@
 #include "print.h"
 #include "signals.h"
 #include "socket.h"
+#include "tui.h"
+#include "demo.h"
+#include <string.h>
 
 int main(int argc, char *argv[])
 {
@@ -52,11 +55,48 @@ int main(int argc, char *argv[])
         return status;
     }
 
+    /* Without a device: choose one, or the demo board */
+    int chosen_baudrate = 0;
+    if (strlen(option.target) == 0 && !option.demo)
+    {
+        int baudrate = option.baudrate;
+        bool demo;
+        char *device = tui_pick_device(&demo);
+
+        if (device == NULL && !demo)
+        {
+            return EXIT_SUCCESS;
+        }
+        option.demo = demo;
+        if (device != NULL)
+        {
+            option.target = device;
+        }
+        if (option.baudrate != baudrate)
+        {
+            chosen_baudrate = option.baudrate;
+        }
+    }
+
     /* Parse configuration file */
     config_file_parse();
 
     /* Parse command-line options (2nd pass) */
     options_parse_final(argc, argv);
+
+    /* The baud rate chosen with the device wins over a profile */
+    if (chosen_baudrate > 0)
+    {
+        option.baudrate = chosen_baudrate;
+    }
+
+    /* The demo board lives on a pseudo terminal of its own */
+    if (option.demo)
+    {
+        option.target = (char *) demo_start();
+        option.auto_connect = AUTO_CONNECT_DIRECT;
+        config.device = NULL;
+    }
 
     /* Configure tty device */
     tty_configure();
@@ -114,6 +154,11 @@ int main(int argc, char *argv[])
     {
         tio_printf("Non-interactive mode enabled");
         tio_printf("Press ctrl-c to quit");
+    }
+
+    if (option.demo)
+    {
+        tio_printf("Demo mode: a simulated board on %s, 115200 8N1", option.target);
     }
 
     /* Open socket */

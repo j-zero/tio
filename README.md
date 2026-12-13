@@ -7,9 +7,13 @@ This is a fork of [tio](https://github.com/tio/tio), the serial device I/O
 tool by Martin Lund. It adds an overlay menu in the Monokai colours: press
 `ctrl-t space` to change baud rate, framing, flow control, echo, timestamps,
 modes, logging, mappings and the DTR/RTS lines while connected, and `ctrl-t ?`
-for the key commands, each runnable from the list. Everything else is tio as
-upstream; the binary is still called `tio`.
+for the key commands, each runnable from the list. Started without a device,
+it offers the serial devices to choose from, USB devices with what they are.
+And `--demo` connects to a simulated board, to try all of this without
+hardware. Everything else is tio as upstream; the binary is still called `tio`.
 
+* [3.1.2 Choosing a device](#312-choosing-a-device) and
+  [3.1.3 Demo board](#313-demo-board) describe the start.
 * [3.2.1 Menu](#321-menu) describes the menu.
 * [docs/anleitung.html](docs/anleitung.html) is a guide in German; download it
   or open it from a checkout in the browser.
@@ -41,6 +45,9 @@ when used in combination with [tmux](https://tmux.github.io).
 
  * Overlay menu to change settings, mappings and serial lines while connected,
    with the key commands at hand (this fork)
+ * Choice of the serial device when started without one, with manufacturer,
+   product, USB IDs and serial number (this fork)
+ * Demo board: a simulated device to try tio without hardware (this fork)
  * Easily connect to serial TTY devices
  * Sensible defaults (115200 8n1)
  * Automatic connection management
@@ -154,6 +161,7 @@ Options:
       --script-file <filename>           Run script from file
       --script-run once|always|never     Run script on connect (default: always)
       --exec <command>                   Execute shell command with I/O redirected to device
+      --demo                             Connect to a simulated device, to try tio
   -v, --version                          Display version
   -h, --help                             Display help
 
@@ -306,6 +314,40 @@ Pipe command to serial device and wait for line response within 1 second:
 $ echo "*IDN?" | tio /dev/ttyACM0 --script "tio.expect('\r\n', 1000)" --mute
 KORAD KD3305P V4.2 SN:32475045
 ```
+
+#### 3.1.2 Choosing a device
+
+Started on a terminal without a device, profile or topology ID, tio shows the
+serial devices to choose from, the newest first. USB devices are described by
+what they report about themselves, for example `FTDI FT232R USB UART`; below the
+list are the path, the USB vendor and product ID, the serial number, the
+topology ID and how long the device has been there. The list follows plugging
+devices in and out.
+
+| Key | Effect |
+|---|---|
+| `↑` `↓` | select a device |
+| `Enter`, `1`-`9` | connect to the selected or numbered device |
+| `←` `→` | choose the baud rate |
+| `d` | the demo board |
+| `Esc`, `q`, `Ctrl+C` | quit |
+
+Other options still apply, for example `tio -b 9600` starts the choice at 9600
+baud. When stdin or stdout is no terminal, tio without arguments prints its help
+as before.
+
+#### 3.1.3 Demo board
+
+`tio --demo`, or `d` in the choice of devices, connects to a simulated board
+on a pseudo terminal. It boots like a small embedded board: U-Boot with a
+countdown (a key stops it at the `=>` prompt), then Linux, then a shell. Its
+`help` lists commands that exercise tio: `stream` for a sensor reading every
+second, `hex` for all 256 byte values, `lf` and `crlf` for the line endings,
+`colors` for ANSI colours, `bell`, `reboot` and more.
+
+The board talks 115200 8N1. With another baud rate, data bits or parity, set
+on the command line or in the menu, its text arrives garbled, as it would from
+real hardware. A pseudo terminal has no modem lines, so the menu shows none.
 
 ### 3.2 Key commands
 

@@ -372,6 +372,11 @@ Default value is "always".
 Execute shell command with I/O redirected to device
 
 .TP
+.BR "\-\-demo
+
+Connect to a simulated board on a pseudo terminal, to try tio without hardware. It boots through U-Boot and Linux to a shell whose \fBhelp\fR lists its commands. It talks 115200 8N1; other settings garble its text.
+
+.TP
 .BR "\-\-complete-profiles
 
 Prints profiles (for shell completion)
@@ -680,6 +685,10 @@ It is also possible to combine use of configuration profile and command-line opt
 $ tio -l -t usb12
 
 .SH "EXAMPLES"
+.TP
+Without arguments on a terminal, tio offers the serial devices to choose from, and the demo board:
+
+$ tio
 .TP
 Typical use is without options:
 

@@ -80,11 +80,13 @@
 
 <header>
   <h1>tio · Menü</h1>
-  <p>Anleitung zum Overlay-Menü dieses Forks: Einstellungen ändern, Mappings schalten und alle Tastenbefehle nachschlagen, ohne die Verbindung zu trennen.</p>
+  <p>Anleitung zu den Erweiterungen dieses Forks: Geräteauswahl beim Start, ein simuliertes Demo-Board und das Overlay-Menü, mit dem du Einstellungen änderst, Mappings schaltest und Tastenbefehle nachschlägst, ohne die Verbindung zu trennen.</p>
 </header>
 
 <nav>
   <a href="#start">Schnellstart</a>
+  <a href="#auswahl">Geräteauswahl</a>
+  <a href="#demo">Demo-Board</a>
   <a href="#settings">Settings</a>
   <a href="#mappings">Mappings</a>
   <a href="#keys">Keys</a>
@@ -98,8 +100,10 @@
 <section id="start">
 <h2>Schnellstart</h2>
 <ol class="steps">
-  <li>tio wie gewohnt mit einem Gerät starten:
-    <pre>tio /dev/ttyUSB0</pre>
+  <li>tio ohne Argumente starten und ein Gerät aus der Liste wählen, oder wie gewohnt direkt mit einem Gerät:
+    <pre>tio
+tio /dev/ttyUSB0
+tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</span></pre>
   </li>
   <li>In der laufenden Session <kbd>Ctrl</kbd>+<kbd>T</kbd> drücken, loslassen, dann <kbd>Space</kbd>. Das Menü öffnet sich auf dem Tab <em>Settings</em>.</li>
   <li>Mit <kbd>↑</kbd> <kbd>↓</kbd> eine Einstellung wählen, mit <kbd>←</kbd> <kbd>→</kbd> ändern. Änderungen gelten sofort.</li>
@@ -120,6 +124,48 @@
   <div class="card"><h4>Statuszeile</h4><p>Verbindungszustand, Port-Einstellung wie <code>115200 8N1</code> und die Byte-Zähler <code>rx</code>/<code>tx</code>, live aktualisiert.</p></div>
   <div class="card"><h4>Fußzeile</h4><p>Eine Erklärung zur gewählten Zeile, die letzte Meldung und die Tasten, die gerade gelten.</p></div>
 </div>
+</section>
+
+<section id="auswahl">
+<h2>Geräteauswahl</h2>
+<p>Startest du <code>tio</code> im Terminal ohne Gerät, Profil oder Topology-ID, zeigt es die seriellen Geräte zur Auswahl, das zuletzt eingesteckte oben. Die Liste aktualisiert sich jede Sekunde: Ein Adapter, den du jetzt einsteckst, erscheint sofort.</p>
+<div class="grid">
+  <div class="card"><h4>Beschreibung</h4><p>USB-Geräte stehen mit dem, was sie über sich melden, z. B. <code>FTDI FT232R USB UART</code> oder <code>Silicon Labs CP2102 USB to UART Bridge Controller</code>, daneben der Treiber.</p></div>
+  <div class="card"><h4>Details</h4><p>Unter der Liste: Pfad, USB-ID (<code>0403:6001</code>), Seriennummer, Topology-ID und seit wann das Gerät da ist.</p></div>
+  <div class="card"><h4>Baudrate</h4><p>Mit <kbd>←</kbd> <kbd>→</kbd> wählst du sie schon vor dem Verbinden. <code>tio -b 9600</code> startet die Auswahl bei 9600.</p></div>
+</div>
+<table>
+  <tr><th>Taste</th><th>Wirkung</th></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Gerät wählen</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Mit dem gewählten Gerät verbinden</td></tr>
+  <tr><td><kbd>1</kbd> … <kbd>9</kbd></td><td>Direkt mit Gerät Nummer 1 bis 9 verbinden</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Baudrate ändern</td></tr>
+  <tr><td><kbd>d</kbd></td><td>Das Demo-Board</td></tr>
+  <tr><td><kbd>Esc</kbd>, <kbd>q</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>Beenden</td></tr>
+</table>
+<div class="note"><strong>Hinweis:</strong> Ist die Ein- oder Ausgabe kein Terminal (Pipe, Skript), druckt <code>tio</code> ohne Argumente wie früher seine Hilfe.</div>
+</section>
+
+<section id="demo">
+<h2>Demo-Board</h2>
+<p><code>tio --demo</code> oder <kbd>d</kbd> in der Geräteauswahl verbindet mit einem simulierten Board auf einem Pseudo-Terminal. So lässt sich alles ausprobieren, ohne dass ein Gerät angeschlossen ist.</p>
+<ol class="steps">
+  <li>Es bootet wie ein kleines Embedded-Board: U-Boot mit Countdown, dann Linux mit Kernelmeldungen.</li>
+  <li>Eine Taste während des Countdowns hält im U-Boot-Prompt <code>=&gt;</code> an. Dort gibt es <code>help</code>, <code>printenv</code>, <code>version</code>, <code>boot</code> und <code>reset</code>.</li>
+  <li>Danach landest du in einer Shell <code>root@demo:~#</code>. <code>help</code> listet die Befehle.</li>
+</ol>
+<table>
+  <tr><th>Befehl</th><th>Wozu</th></tr>
+  <tr><td><code>stream</code></td><td>Jede Sekunde ein Sensorwert; gut für Zeitstempel und Log. <kbd>Ctrl</kbd>+<kbd>C</kbd> stoppt.</td></tr>
+  <tr><td><code>hex</code></td><td>Alle 256 Bytewerte; zum Ausprobieren des Ausgabemodus <code>hex</code></td></tr>
+  <tr><td><code>lf</code>, <code>crlf</code></td><td>Zeilenenden nur LF oder CR LF; zum Ausprobieren des Mappings <code>INLCRNL</code></td></tr>
+  <tr><td><code>colors</code></td><td>ANSI-Farben; zum Ausprobieren von <code>--log-strip</code></td></tr>
+  <tr><td><code>bell</code></td><td>Klingel; zum Ausprobieren von <code>--alert</code></td></tr>
+  <tr><td><code>led on|off</code>, <code>temp</code>, <code>uptime</code>, <code>uname -a</code>, <code>ls</code>, <code>cat</code>, <code>echo</code>, <code>dmesg</code>, <code>clear</code></td><td>Was eine kleine Shell so kann</td></tr>
+  <tr><td><code>reboot</code></td><td>Bootet neu</td></tr>
+</table>
+<div class="note tip"><strong>Ausprobieren:</strong> Das Board spricht 115200 8N1. Stell im Menü (<kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Space</kbd>) eine andere Baudrate, Datenbits oder Parität ein: Danach kommt nur noch Zeichensalat, wie bei echter Hardware. Zurück auf 115200, und der Text ist wieder lesbar.</div>
+<div class="note"><strong>Hinweis:</strong> Ein Pseudo-Terminal hat keine Modemleitungen. DTR, RTS und die Eingänge zeigen deshalb „–“, und Break kommt beim Board nicht an.</div>
 </section>
 
 <section id="settings">
