@@ -54,11 +54,14 @@ jobs:
     # Windows Terminal without MSYS2.
     - name: Package
       run: |
+        set -x
         version=$(git describe --tags --always)
         dist=tio-ng-$version-windows-x86_64
         mkdir -p $dist
         cp build/src/tio.exe $dist/
+        ldd build/src/tio.exe
         ldd build/src/tio.exe | awk '$3 ~ /^\/usr\/bin\// { print $3 }' | xargs -r cp -t $dist/
+        ls -la $dist
         cp LICENSE $dist/LICENSE.txt
         cp docs/index.html $dist/anleitung.html
         cat > $dist/README.txt <<'TXT'
