@@ -1515,7 +1515,7 @@ void tty_reconfigure(void)
     }
 }
 
-static bool is_serial_device(const char *format, ...)
+G_GNUC_UNUSED static bool is_serial_device(const char *format, ...)
 {
     char filename[PATH_MAX];
     struct winsize ws;
@@ -2185,20 +2185,30 @@ GList *tty_search_for_serial_devices(void)
     ports = windows_serial_ports();
     for (GList *iter = ports; iter != NULL; iter = g_list_next(iter))
     {
-        device_t *device = iter->data;
+        winport_t *port = iter->data;
 
-        if (match_patterns(device->path, option.exclude_devices)
-            || match_patterns(device->driver, option.exclude_drivers))
+        if (match_patterns(port->path, option.exclude_devices)
+            || match_patterns(port->driver, option.exclude_drivers))
         {
-            g_free(device->tid);
-            g_free(device->path);
-            g_free(device->driver);
-            g_free(device->description);
-            g_free(device->name);
-            g_free(device->info);
-            g_free(device);
+            g_free(port->path);
+            g_free(port->name);
+            g_free(port->description);
+            g_free(port->driver);
+            g_free(port->info);
+            g_free(port);
             continue;
         }
+
+        device_t *device = g_new0(device_t, 1);
+        device->path = port->path;
+        device->name = port->name;
+        device->description = port->description;
+        device->driver = port->driver;
+        device->info = port->info;
+        device->uptime = port->uptime;
+        device->tid = g_strdup("");
+        g_free(port);
+
         device_list = g_list_append(device_list, device);
         if (strlen(device->path) > listing_device_name_length_max)
         {

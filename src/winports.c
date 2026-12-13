@@ -109,7 +109,7 @@ GList *windows_serial_ports(void)
             continue;
         }
 
-        device_t *device = g_new0(device_t, 1);
+        winport_t *device = g_new0(winport_t, 1);
         char *friendly = device_string(set, &data, SPDRP_FRIENDLYNAME);
         char *service = device_string(set, &data, SPDRP_SERVICE);
         char *maker = device_string(set, &data, SPDRP_MFG);
@@ -122,7 +122,6 @@ GList *windows_serial_ports(void)
 
         device->path = g_strdup_printf("/dev/ttyS%u", number - 1);
         device->name = port;
-        device->tid = g_strdup("");
         device->uptime = device_age(set, &data, now);
         device->driver = g_strdup(service ? service : "");
 

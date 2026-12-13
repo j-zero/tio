@@ -12,12 +12,19 @@
 #ifdef __CYGWIN__
 
 #include <glib.h>
-#include "tty.h"
 
-/* The serial ports Windows knows, as a list of device_t, newest first is
- * up to the caller. Each one with path (/dev/ttyS2), name (COM3),
- * description ("USB-SERIAL CH340"), driver (the service, as "CH341SER_A64"),
- * info (maker, USB IDs, serial number) and uptime. */
+/* Kept apart from tty.h: windows.h defines names such as PARITY_NONE. */
+typedef struct
+{
+    char *path;         /* /dev/ttyS2 */
+    char *name;         /* COM3 */
+    char *description;  /* USB-SERIAL CH340 */
+    char *driver;       /* the service, as CH341SER_A64 */
+    char *info;         /* COM3 · maker · USB IDs · serial number */
+    double uptime;      /* seconds since it arrived, 0 if not known */
+} winport_t;
+
+/* The serial ports Windows knows, as a list of winport_t. */
 GList *windows_serial_ports(void);
 
 #endif
