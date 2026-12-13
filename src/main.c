@@ -34,6 +34,7 @@
 #include "socket.h"
 #include "tui.h"
 #include "demo.h"
+#include "screen.h"
 #include <string.h>
 
 int main(int argc, char *argv[])
@@ -144,6 +145,13 @@ int main(int argc, char *argv[])
 
     /* Change error printing mode */
     error_enter_session_mode();
+
+    /* Keep a model of the screen, so the overlay can show the session
+     * going on behind it */
+    if (interactive_mode)
+    {
+        screen_start();
+    }
 
     /* Print launch hints */
     tio_printf("tio %s", VERSION);

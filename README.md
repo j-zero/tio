@@ -399,9 +399,11 @@ commands that may follow: the next key runs its command (`q` quits), `ctrl-t`
 sends ctrl-t, `ctrl-space` sends a NUL, `space` goes on to the settings and
 `Esc` cancels.
 
-The screen of the session comes back when it closes: the menu
-uses the alternate screen of the terminal. What the device sends meanwhile is
-held back and shown, logged and passed to the socket on closing.
+The session stays visible behind the menu and goes on: what the device sends
+appears behind the box at once, and is logged and passed to the socket as
+always. For this, tio keeps a model of the screen; the menu itself is drawn on
+the alternate screen of the terminal. On closing, the terminal gets what came
+meanwhile, so the screen and the scrollback are exactly as without the menu.
 
 | Tab | What it does |
 |---|---|

@@ -27,6 +27,7 @@
 #include "options.h"
 #include "timestamp.h"
 #include "tui.h"
+#include "screen.h"
 
 extern bool print_tainted;
 extern char ansi_format[];
@@ -71,7 +72,7 @@ extern char ansi_format[];
 { \
     if (tui_active) \
         tui_message(TUI_MESSAGE_WARNING, format, ## args); \
-    else if (!option.mute) \
+    if ((!tui_active || screen_active()) && !option.mute) \
     { \
         if (print_tainted) \
         putchar('\n'); \
@@ -87,7 +88,7 @@ extern char ansi_format[];
 { \
     if (tui_active) \
         tui_message(TUI_MESSAGE_WARNING, format, ## args); \
-    else if (!option.mute) \
+    if ((!tui_active || screen_active()) && !option.mute) \
     { \
         if (print_tainted) \
         putchar('\n'); \
@@ -111,7 +112,7 @@ extern char ansi_format[];
 { \
     if (tui_active) \
         tui_message(TUI_MESSAGE_INFO, format, ## args); \
-    else if (!option.mute) \
+    if ((!tui_active || screen_active()) && !option.mute) \
     { \
         if (print_tainted) \
         putchar('\n'); \

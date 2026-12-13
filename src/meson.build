@@ -29,6 +29,8 @@ tio_sources = [
   'readline.c',
   'tui.c',
   'demo.c',
+  'vt.c',
+  'screen.c',
   version_h
 ]
 

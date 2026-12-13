@@ -31,6 +31,7 @@
 #include "log.h"
 #include "theme.h"
 #include "fs.h"
+#include "screen.h"
 #include "tui.h"
 
 /* In tty.c; tty.h cannot name output_mode_t. */
@@ -117,6 +118,8 @@ static const item_t mapping_items[] =
 
 static const item_t key_items[] =
 {
+    /* The label is made from the prefix key, see render_item(). */
+    { ITEM_HEADING, NULL, NULL, NULL, false, 0 },
     { ITEM_COMMAND, "Open the menu with the settings", NULL, NULL, false, ' ' },
     { ITEM_COMMAND, "Send break",                      NULL, NULL, false, 'b' },
     { ITEM_COMMAND, "Show configuration",              NULL, NULL, false, 'c' },
@@ -1079,6 +1082,21 @@ static void render_item(GPtrArray *lines, int inner, int index)
     bool on, boolean;
     const char *value;
 
+    if (item->kind == ITEM_HEADING && item->label == NULL)
+    {
+        if (ui.from_prefix)
+        {
+            put(&line, THEME_CYAN, " NEXT KEY");
+            putf(&line, THEME_COMMENT, "   ctrl-%c pressed, which command?", option.prefix_key);
+        }
+        else
+        {
+            putf(&line, THEME_CYAN, " AFTER CTRL-%c", g_ascii_toupper(option.prefix_key));
+        }
+        line_end(lines, &line);
+        return;
+    }
+
     if (item->kind == ITEM_HEADING)
     {
         putf(&line, THEME_CYAN, " %s", item->label);
@@ -1093,31 +1111,28 @@ static void render_item(GPtrArray *lines, int inner, int index)
         case ITEM_COMMAND:
         case ITEM_SEND_PREFIX:
         case ITEM_SEND_NUL:
+        {
+            /* The key after the prefix; the heading names the prefix. */
+            char key[24];
+
             if (item->kind == ITEM_SEND_NUL)
             {
-                char key[24];
-                snprintf(key, sizeof(key), "ctrl-%c ctrl-space", option.prefix_key);
-                put_column(&line, THEME_CYAN, key, 19);
+                snprintf(key, sizeof(key), "ctrl-space");
             }
-            else if (item->kind == ITEM_COMMAND)
+            else if (item->kind == ITEM_SEND_PREFIX)
             {
-                char key[24];
-                if (item->key == ' ')
-                {
-                    snprintf(key, sizeof(key), "ctrl-%c space", option.prefix_key);
-                }
-                else
-                {
-                    snprintf(key, sizeof(key), "ctrl-%c %c", option.prefix_key, item->key);
-                }
-                put_column(&line, THEME_CYAN, key, 19);
+                snprintf(key, sizeof(key), "ctrl-%c", option.prefix_key);
+            }
+            else if (item->key == ' ')
+            {
+                snprintf(key, sizeof(key), "space");
             }
             else
             {
-                char key[24];
-                snprintf(key, sizeof(key), "ctrl-%c ctrl-%c", option.prefix_key, option.prefix_key);
-                put_column(&line, THEME_CYAN, key, 19);
+                snprintf(key, sizeof(key), "%c", item->key);
             }
+            put_column(&line, THEME_CYAN, key, 12);
+        }
             put(&line, chosen ? THEME_STRONG : THEME_TEXT, item->label);
             break;
 
@@ -1189,7 +1204,7 @@ static void render_about(GPtrArray *lines, int inner)
     }
     else if (ui.from_prefix && ui.tab == TUI_TAB_KEYS)
     {
-        putf(&line, THEME_COMMENT, " ctrl-%c pressed: which key next?", option.prefix_key);
+        put(&line, THEME_COMMENT, " The command of the key runs, the menu closes");
     }
     else if (item->kind == ITEM_COMMAND || item->kind == ITEM_SEND_PREFIX || item->kind == ITEM_SEND_NUL)
     {
@@ -1310,7 +1325,7 @@ static void terminal_size(int *rows, int *cols)
 {
     struct winsize size;
 
-    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_row > 0 && size.ws_col > 0)
+    if (ioctl(screen_terminal_fd(), TIOCGWINSZ, &size) == 0 && size.ws_row > 0 && size.ws_col > 0)
     {
         *rows = size.ws_row;
         *cols = size.ws_col;
@@ -1329,16 +1344,29 @@ static void show(GPtrArray *lines, int inner)
     int top = MAX(ui.rows - (int) lines->len, 0) / 2 + 1;
     int left = MAX(ui.cols - (inner + 2), 0) / 2 + 1;
 
-    /* Synchronized update, so the terminal shows no half drawn box. */
-    g_string_append(screen, "\x1b[?2026h\x1b[0m\x1b[2J");
+    /* Over the session, as it goes on; otherwise on an empty screen. */
+    bool over_session = screen_active() && tui_active;
+
+    if (!over_session)
+    {
+        /* Synchronized update, so the terminal shows no half drawn box. */
+        g_string_append(screen, "\x1b[?2026h\x1b[0m\x1b[2J");
+    }
     for (guint i = 0; i < lines->len && (int) i < ui.rows; i++)
     {
         g_string_append_printf(screen, "\x1b[%d;%dH%s", top + i, left, (char *) lines->pdata[i]);
     }
-    g_string_append(screen, "\x1b[?2026l");
 
-    fwrite(screen->str, 1, screen->len, stdout);
-    fflush(stdout);
+    if (over_session)
+    {
+        screen_overlay_draw(screen->str, screen->len);
+    }
+    else
+    {
+        g_string_append(screen, "\x1b[?2026l");
+        fwrite(screen->str, 1, screen->len, stdout);
+        fflush(stdout);
+    }
 
     g_string_free(screen, true);
     g_ptr_array_free(lines, true);
@@ -1417,8 +1445,15 @@ static void restore(void)
     if (tui_active)
     {
         tui_active = false;
-        fputs("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l", stdout);
-        fflush(stdout);
+        if (screen_active())
+        {
+            screen_overlay_end();
+        }
+        else
+        {
+            fputs("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l", stdout);
+            fflush(stdout);
+        }
     }
 }
 
@@ -1445,7 +1480,14 @@ void tui_open(tui_tab_t tab)
 
     /* Alternate screen, no cursor, no line wrap: what was on the screen
      * comes back on closing. */
-    fputs("\x1b[?1049h\x1b[?25l\x1b[?7l", stdout);
+    if (screen_active())
+    {
+        screen_overlay_begin();
+    }
+    else
+    {
+        fputs("\x1b[?1049h\x1b[?25l\x1b[?7l", stdout);
+    }
     tui_active = true;
     render();
 }
@@ -1500,6 +1542,7 @@ void tui_tick(void)
 
     /* Counters change with every byte; they are redrawn a few times a second. */
     if (ui.dirty || rows != ui.rows || cols != ui.cols || ui.connected != (tty_device_fd() >= 0) ||
+        (screen_changed() && g_get_monotonic_time() - ui.drawn > 50000) ||
         ((rx != ui.rx || tx != ui.tx || lines != ui.lines) && g_get_monotonic_time() - ui.drawn > 250000))
     {
         render();

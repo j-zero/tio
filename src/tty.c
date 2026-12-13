@@ -77,6 +77,7 @@
 #include "readline.h"
 #include "tui.h"
 #include "demo.h"
+#include "screen.h"
 
 /* tty device listing configuration */
 
@@ -3091,7 +3092,7 @@ int tty_connect(void)
         /* Follow resizes and live values while the menu is open, and
          * wake up for the overlay after the prefix key */
         tui_tick();
-        struct timeval tick = { 0, 200000 };
+        struct timeval tick = { 0, 50000 };
         gint64 wait = prefix_wait();
         if (!tui_active && wait >= 0)
         {
@@ -3122,7 +3123,8 @@ int tty_connect(void)
                 /* Update receive statistics */
                 rx_total += bytes_read;
 
-                if (tui_active)
+                /* Without the model behind the overlay, the output waits */
+                if (tui_active && !screen_active())
                 {
                     tty_hold(input_buffer, bytes_read);
                 }

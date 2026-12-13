@@ -286,9 +286,9 @@ tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</sp
 <section id="verhalten">
 <h2>Was im Hintergrund passiert</h2>
 <div class="grid">
-  <div class="card"><h4>Bildschirm bleibt erhalten</h4><p>Das Menü liegt auf dem Alternate Screen des Terminals. Beim Schließen kommt die Session unverändert zurück. Hinter der Box ist die Session allerdings nicht zu sehen.</p></div>
-  <div class="card"><h4>Keine Daten gehen verloren</h4><p>Was das Gerät sendet, während das Menü offen ist, wird zurückgehalten (bis 8 MiB) und beim Schließen angezeigt, geloggt und an den Socket weitergegeben.</p></div>
-  <div class="card"><h4>Meldungen im Menü</h4><p>Meldungen wie „Connected“ oder „Port set to …“ erscheinen in der Fußzeile: grün als Info, orange mit <code>!</code> als Warnung.</p></div>
+  <div class="card"><h4>Die Session läuft weiter</h4><p>Hinter der Box bleibt die Session sichtbar, und was das Gerät sendet, erscheint dort sofort. Log und Socket bekommen alles wie immer ohne Verzögerung.</p></div>
+  <div class="card"><h4>Bildschirm bleibt exakt</h4><p>Das Menü liegt auf dem Alternate Screen des Terminals. Beim Schließen bekommt das Terminal nachgereicht, was inzwischen kam: Bildschirm und Scrollback sind genau so, als wäre das Menü nie offen gewesen.</p></div>
+  <div class="card"><h4>Meldungen im Menü</h4><p>Meldungen wie „Connected“ erscheinen in der Fußzeile, grün als Info, orange mit <code>!</code> als Warnung, und wie gewohnt in der Session dahinter.</p></div>
   <div class="card"><h4>Auch ohne Gerät</h4><p>Wartet tio auf ein Gerät, funktioniert das Menü trotzdem. Taucht das Gerät auf, springt der Status auf „connected“.</p></div>
 </div>
 <p>Ist die Standardausgabe kein Terminal (z. B. <code>tio /dev/ttyUSB0 | tee log</code>), öffnet sich kein Menü; <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>?</kbd> druckt dann wie früher die Liste der Tastenbefehle.</p>
