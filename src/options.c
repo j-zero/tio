@@ -25,6 +25,7 @@
 #include <regex.h>
 #include <getopt.h>
 #include <errno.h>
+#include <unistd.h>
 #include "version.h"
 #include "config.h"
 #include "misc.h"

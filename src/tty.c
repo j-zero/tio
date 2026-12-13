@@ -2517,10 +2517,11 @@ void tty_wait_for_device(void)
             else if (status == -1)
             {
 #if defined(__CYGWIN__)
-                // Happens when port unpluged
+                // Happens when port unpluged; there is no port yet, so
+                // keep waiting
                 if (errno == EACCES)
                 {
-                    goto error;
+                    continue;
                 }
 #elif defined(__APPLE__)
                 if (errno == EBADF)
