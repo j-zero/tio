@@ -54,14 +54,11 @@ jobs:
     # Windows Terminal without MSYS2.
     - name: Package
       run: |
-        set -x
         version=$(git describe --tags --always)
         dist=tio-ng-$version-windows-x86_64
         mkdir -p $dist
         cp build/src/tio.exe $dist/
-        ldd build/src/tio.exe
         ldd build/src/tio.exe | awk '$3 ~ /^\/usr\/bin\// { print $3 }' | xargs -r cp -t $dist/
-        ls -la $dist
         cp LICENSE $dist/LICENSE.txt
         cp docs/index.html $dist/anleitung.html
         cat > $dist/README.txt <<'TXT'
@@ -78,9 +75,18 @@ jobs:
         The guide (German): anleitung.html, or https://j-zero.github.io/tio/
         TXT
         sed -i 's/^        //; s/$/\r/' $dist/README.txt
-        ./$dist/tio.exe --version
         zip -r $dist.zip $dist
         echo "DIST=$dist" >> $GITHUB_ENV
+
+    # As a user would start it: from cmd, without MSYS2 on the PATH. (A
+    # second msys-2.0.dll cannot start from within the MSYS2 shell.)
+    - name: Run the zip without MSYS2
+      shell: cmd
+      run: |
+        set PATH=C:\Windows\system32;C:\Windows
+        %DIST%\tio.exe --version || exit /b 1
+        %DIST%\tio.exe --list
+        exit /b 0
 
     - uses: actions/upload-artifact@v4
       with:
