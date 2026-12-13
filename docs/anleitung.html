@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tio – Anleitung zum Menü</title>
+<style>
+  :root {
+    --bg: #272822; --bg-dark: #1e1f1c; --line: #49483e; --text: #f8f8f2;
+    --comment: #75715e; --pink: #f92672; --green: #a6e22e; --yellow: #e6db74;
+    --orange: #fd971f; --purple: #ae81ff; --cyan: #66d9ef;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg-dark); color: var(--text);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header {
+    border-bottom: 1px solid var(--line); background: var(--bg);
+    padding: 3rem 1.5rem 2rem; text-align: center;
+  }
+  header h1 { margin: 0; font: 700 2.4rem/1.2 ui-monospace, "DejaVu Sans Mono", monospace; color: var(--pink); }
+  header p { margin: .6rem auto 0; max-width: 40rem; color: var(--comment); }
+  nav {
+    position: sticky; top: 0; z-index: 1; background: rgba(30,31,28,.95);
+    border-bottom: 1px solid var(--line); padding: .6rem 1rem; text-align: center;
+  }
+  nav a { color: var(--cyan); text-decoration: none; margin: 0 .7rem; font-size: .95rem; white-space: nowrap; }
+  nav a:hover { color: var(--green); }
+  main { max-width: 52rem; margin: 0 auto; padding: 1rem 1.5rem 4rem; }
+  h2 {
+    margin-top: 3rem; color: var(--green); font-size: 1.5rem;
+    border-bottom: 1px solid var(--line); padding-bottom: .3rem;
+  }
+  h3 { color: var(--cyan); margin-top: 2rem; }
+  a { color: var(--cyan); }
+  code, kbd, pre { font-family: ui-monospace, "DejaVu Sans Mono", monospace; }
+  code { color: var(--yellow); }
+  kbd {
+    display: inline-block; min-width: 1.6em; padding: 0 .45em; text-align: center;
+    background: var(--bg); color: var(--cyan); border: 1px solid var(--line);
+    border-bottom-width: 3px; border-radius: 5px; font-size: .9em; line-height: 1.5;
+  }
+  pre {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    padding: 1rem 1.2rem; overflow-x: auto; color: var(--text);
+  }
+  pre .c { color: var(--comment); }
+  pre .p { color: var(--pink); }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  th, td { text-align: left; vertical-align: top; padding: .45rem .7rem; border-bottom: 1px solid var(--line); }
+  th { color: var(--purple); font-weight: 600; }
+  td:first-child { white-space: nowrap; }
+  figure { margin: 1.5rem 0; text-align: center; }
+  figure img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  figcaption { color: var(--comment); font-size: .9rem; margin-top: .4rem; }
+  .note {
+    background: var(--bg); border-left: 4px solid var(--orange);
+    border-radius: 0 8px 8px 0; padding: .8rem 1.1rem; margin: 1.2rem 0;
+  }
+  .note strong { color: var(--orange); }
+  .tip { border-left-color: var(--green); }
+  .tip strong { color: var(--green); }
+  .steps { counter-reset: step; list-style: none; padding: 0; }
+  .steps li { counter-increment: step; position: relative; padding-left: 2.6rem; margin: .9rem 0; }
+  .steps li::before {
+    content: counter(step); position: absolute; left: 0; top: .05rem;
+    width: 1.8rem; height: 1.8rem; border-radius: 50%; text-align: center; line-height: 1.8rem;
+    background: var(--pink); color: var(--text); font-weight: 700;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+  .card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; }
+  .card h4 { margin: 0 0 .4rem; color: var(--yellow); }
+  .card p { margin: 0; color: var(--text); font-size: .95rem; }
+  footer { text-align: center; color: var(--comment); font-size: .85rem; padding: 2rem 1rem; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>tio · Menü</h1>
+  <p>Anleitung zum Overlay-Menü dieses Forks: Einstellungen ändern, Mappings schalten und alle Tastenbefehle nachschlagen, ohne die Verbindung zu trennen.</p>
+</header>
+
+<nav>
+  <a href="#start">Schnellstart</a>
+  <a href="#settings">Settings</a>
+  <a href="#mappings">Mappings</a>
+  <a href="#keys">Keys</a>
+  <a href="#tasten">Tasten</a>
+  <a href="#verhalten">Verhalten</a>
+  <a href="#bauen">Bauen</a>
+</nav>
+
+<main>
+
+<section id="start">
+<h2>Schnellstart</h2>
+<ol class="steps">
+  <li>tio wie gewohnt mit einem Gerät starten:
+    <pre>tio /dev/ttyUSB0</pre>
+  </li>
+  <li>In der laufenden Session <kbd>Ctrl</kbd>+<kbd>T</kbd> drücken, loslassen, dann <kbd>Space</kbd>. Das Menü öffnet sich auf dem Tab <em>Settings</em>.</li>
+  <li>Mit <kbd>↑</kbd> <kbd>↓</kbd> eine Einstellung wählen, mit <kbd>←</kbd> <kbd>→</kbd> ändern. Änderungen gelten sofort.</li>
+  <li>Mit <kbd>Esc</kbd> oder <kbd>q</kbd> schließen. Der Bildschirm der Session ist danach wieder genau so da wie vorher.</li>
+</ol>
+
+<div class="note tip"><strong>Tipp:</strong> <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>?</kbd> öffnet das Menü direkt auf der Liste der Tastenbefehle.</div>
+
+<figure>
+  <img src="../images/tui-settings.png" alt="Das Menü auf dem Tab Settings">
+  <figcaption>Das Menü auf dem Tab Settings, während eines U-Boot-Starts</figcaption>
+</figure>
+
+<h3>Aufbau</h3>
+<div class="grid">
+  <div class="card"><h4>Rahmen</h4><p>Oben links <code>TIO</code>, rechts das Gerät: grün, wenn verbunden, orange, wenn tio noch darauf wartet.</p></div>
+  <div class="card"><h4>Tabs</h4><p>Settings, Mappings und Keys. Der aktive Tab ist grün hinterlegt.</p></div>
+  <div class="card"><h4>Statuszeile</h4><p>Verbindungszustand, Port-Einstellung wie <code>115200 8N1</code> und die Byte-Zähler <code>rx</code>/<code>tx</code>, live aktualisiert.</p></div>
+  <div class="card"><h4>Fußzeile</h4><p>Eine Erklärung zur gewählten Zeile, die letzte Meldung und die Tasten, die gerade gelten.</p></div>
+</div>
+</section>
+
+<section id="settings">
+<h2>Tab Settings</h2>
+<p>Alles hier wirkt sofort auf die laufende Verbindung. Ist das Gerät gerade nicht da, werden die Werte beim nächsten Verbinden benutzt.</p>
+
+<h3>Serial Port</h3>
+<table>
+  <tr><th>Einstellung</th><th>Werte</th><th>Hinweis</th></tr>
+  <tr><td>Baud rate</td><td>300 … 4000000</td><td><kbd>←</kbd> <kbd>→</kbd> springen durch die Standardraten. <kbd>Enter</kbd> öffnet ein Eingabefeld für jede beliebige Rate, z. B. <code>74880</code> für ESP8266. <kbd>Enter</kbd> übernimmt, <kbd>Esc</kbd> bricht ab, <kbd>Ctrl</kbd>+<kbd>U</kbd> leert das Feld.</td></tr>
+  <tr><td>Data bits</td><td>5, 6, 7, 8</td><td>Bits pro Zeichen</td></tr>
+  <tr><td>Parity</td><td>none, odd, even, mark, space</td><td></td></tr>
+  <tr><td>Stop bits</td><td>1, 2</td><td></td></tr>
+  <tr><td>Flow control</td><td>none, hard, soft</td><td><code>hard</code> = RTS/CTS, <code>soft</code> = XON/XOFF</td></tr>
+</table>
+
+<h3>Terminal</h3>
+<table>
+  <tr><th>Einstellung</th><th>Werte</th><th>Hinweis</th></tr>
+  <tr><td>Local echo</td><td>on, off</td><td>Zeigt an, was du tippst</td></tr>
+  <tr><td>Timestamps</td><td>off, 24hour, 24hour-start, 24hour-delta, iso8601, epoch, epoch-usec</td><td>Zeitstempel vor jeder empfangenen Zeile</td></tr>
+  <tr><td>Input mode</td><td>normal, hex, line</td><td><code>hex</code> sendet Hex-Paare, <code>line</code> sendet erst bei Enter</td></tr>
+  <tr><td>Output mode</td><td>normal, hex</td><td>Empfangenes als Text oder als Hex</td></tr>
+  <tr><td>Log to file</td><td>on, off</td><td>Die Fußzeile zeigt, in welche Datei geschrieben wird</td></tr>
+</table>
+
+<h3>Lines</h3>
+<table>
+  <tr><th>Zeile</th><th>Hinweis</th></tr>
+  <tr><td>DTR</td><td>Data Terminal Ready, <kbd>Enter</kbd> schaltet um. Nützlich z. B. für Reset-Schaltungen.</td></tr>
+  <tr><td>RTS</td><td>Request To Send, <kbd>Enter</kbd> schaltet um</td></tr>
+  <tr><td>Inputs</td><td>Nur Anzeige: CTS, DSR, CD und RI</td></tr>
+</table>
+<div class="note"><strong>Hinweis:</strong> Wie im restlichen tio heißt ein gesetztes Bit <code>low</code>. Bei virtuellen Ports (socat, pty) lassen sich die Leitungen nicht abfragen; dort steht dann „–“.</div>
+</section>
+
+<section id="mappings">
+<h2>Tab Mappings</h2>
+<p>Jedes Mapping lässt sich mit <kbd>Enter</kbd>, <kbd>Space</kbd> oder <kbd>←</kbd> <kbd>→</kbd> an- und ausschalten. Daneben steht, was es tut.</p>
+<table>
+  <tr><th>Mapping</th><th>Richtung</th><th>Wirkung</th></tr>
+  <tr><td>ICRNL</td><td>Eingang</td><td>CR wird zu NL (außer IGNCR ist an)</td></tr>
+  <tr><td>IGNCR</td><td>Eingang</td><td>CR wird ignoriert</td></tr>
+  <tr><td>IFFESCC</td><td>Eingang</td><td>FF wird zu ESC-c (Bildschirm löschen)</td></tr>
+  <tr><td>INLCR</td><td>Eingang</td><td>NL wird zu CR</td></tr>
+  <tr><td>INLCRNL</td><td>Eingang</td><td>NL wird zu CR-NL</td></tr>
+  <tr><td>ICRCRNL</td><td>Eingang</td><td>CR wird zu CR-NL</td></tr>
+  <tr><td>IMSB2LSB</td><td>Eingang</td><td>Bitreihenfolge MSB → LSB</td></tr>
+  <tr><td>OCRNL</td><td>Ausgang</td><td>CR wird zu NL</td></tr>
+  <tr><td>ODELBS</td><td>Ausgang</td><td>DEL wird zu BS</td></tr>
+  <tr><td>ONLCRNL</td><td>Ausgang</td><td>NL wird zu CR-NL</td></tr>
+  <tr><td>OLTU</td><td>Ausgang</td><td>Kleinbuchstaben werden zu Großbuchstaben</td></tr>
+  <tr><td>ONULBRK</td><td>Ausgang</td><td>NUL sendet ein Break-Signal</td></tr>
+  <tr><td>OIGNCR</td><td>Ausgang</td><td>CR wird nicht gesendet</td></tr>
+</table>
+</section>
+
+<section id="keys">
+<h2>Tab Keys</h2>
+<p>Die Hilfe zu allen Tastenbefehlen. <kbd>Enter</kbd> führt den markierten Befehl aus: Das Menü schließt sich, und der Befehl läuft, als hättest du ihn nach <kbd>Ctrl</kbd>+<kbd>T</kbd> getippt.</p>
+
+<figure>
+  <img src="../images/tui-keys.png" alt="Das Menü auf dem Tab Keys">
+  <figcaption>Der Tab Keys</figcaption>
+</figure>
+
+<table>
+  <tr><th>Taste</th><th>Befehl</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Space</kbd></td><td>Menü öffnen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>?</kbd></td><td>Menü auf dem Tab Keys öffnen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>b</kbd></td><td>Break senden</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>c</kbd></td><td>Konfiguration anzeigen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>e</kbd></td><td>Local Echo umschalten</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>f</kbd></td><td>Log in Datei umschalten</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>F</kbd></td><td>Ein- und Ausgabepuffer leeren</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>g</kbd></td><td>Leitung umschalten (fragt nach der Nummer)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>i</kbd></td><td>Eingabemodus umschalten</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>l</kbd></td><td>Bildschirm löschen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>L</kbd></td><td>Leitungszustände anzeigen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>m</kbd></td><td>Mapping ändern (fragt nach)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>o</kbd></td><td>Ausgabemodus umschalten</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>p</kbd></td><td>Leitung pulsen (fragt nach der Nummer)</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd></td><td>tio beenden</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>r</kbd></td><td>Lua-Skript ausführen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>R</kbd></td><td>Shell-Befehl mit Ein-/Ausgabe auf dem Gerät</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>s</kbd></td><td>Statistik anzeigen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>t</kbd></td><td>Zeitstempel-Modus umschalten</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>v</kbd></td><td>Version anzeigen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>x</kbd></td><td>Datei per XMODEM senden/empfangen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>y</kbd></td><td>Datei per YMODEM senden</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Ctrl</kbd>+<kbd>T</kbd></td><td><kbd>Ctrl</kbd>+<kbd>T</kbd> selbst ans Gerät senden</td></tr>
+</table>
+</section>
+
+<section id="tasten">
+<h2>Tasten im Menü</h2>
+<table>
+  <tr><th>Taste</th><th>Wirkung</th></tr>
+  <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Zeile wählen</td></tr>
+  <tr><td><kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>Fünf Zeilen weiter</td></tr>
+  <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>Erste bzw. letzte Zeile</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Wert schrittweise ändern; auf dem Tab Keys: Tab wechseln</td></tr>
+  <tr><td><kbd>Enter</kbd>, <kbd>Space</kbd></td><td>Umschalten, bearbeiten oder Befehl ausführen</td></tr>
+  <tr><td><kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>Nächster bzw. vorheriger Tab</td></tr>
+  <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Direkt zu Settings, Mappings, Keys</td></tr>
+  <tr><td><kbd>?</kbd></td><td>Zum Tab Keys</td></tr>
+  <tr><td><kbd>b</kbd> <kbd>c</kbd> <kbd>e</kbd> <kbd>f</kbd> …</td><td>Tastenbefehl ausführen, wie nach <kbd>Ctrl</kbd>+<kbd>T</kbd></td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Menü schließen; die nächste Taste ist ein normaler Tastenbefehl (<kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd> beendet also auch hier)</td></tr>
+  <tr><td><kbd>Esc</kbd>, <kbd>q</kbd></td><td>Menü schließen</td></tr>
+</table>
+<div class="note"><strong>Achtung:</strong> Im Menü schließt <kbd>q</kbd> nur das Menü. tio beendest du mit <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd> oder über den Eintrag <em>Quit</em> im Tab Keys.</div>
+</section>
+
+<section id="verhalten">
+<h2>Was im Hintergrund passiert</h2>
+<div class="grid">
+  <div class="card"><h4>Bildschirm bleibt erhalten</h4><p>Das Menü liegt auf dem Alternate Screen des Terminals. Beim Schließen kommt die Session unverändert zurück. Hinter der Box ist die Session allerdings nicht zu sehen.</p></div>
+  <div class="card"><h4>Keine Daten gehen verloren</h4><p>Was das Gerät sendet, während das Menü offen ist, wird zurückgehalten (bis 8 MiB) und beim Schließen angezeigt, geloggt und an den Socket weitergegeben.</p></div>
+  <div class="card"><h4>Meldungen im Menü</h4><p>Meldungen wie „Connected“ oder „Port set to …“ erscheinen in der Fußzeile: grün als Info, orange mit <code>!</code> als Warnung.</p></div>
+  <div class="card"><h4>Auch ohne Gerät</h4><p>Wartet tio auf ein Gerät, funktioniert das Menü trotzdem. Taucht das Gerät auf, springt der Status auf „connected“.</p></div>
+</div>
+<p>Ist die Standardausgabe kein Terminal (z. B. <code>tio /dev/ttyUSB0 | tee log</code>), öffnet sich kein Menü; <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>?</kbd> druckt dann wie früher die Liste der Tastenbefehle.</p>
+<p>Ein anderes Prefix als <kbd>Ctrl</kbd>+<kbd>T</kbd> lässt sich wie gewohnt in der Konfigurationsdatei mit <code>prefix-ctrl-key</code> setzen; das Menü zeigt dann überall das eigene Prefix an.</p>
+</section>
+
+<section id="bauen">
+<h2>Bauen und installieren</h2>
+<p>Benötigt werden meson, ninja, ein C-Compiler, glib 2 und Lua (5.1 bis 5.4).</p>
+<pre><span class="c"># Manjaro / Arch</span>
+sudo pacman -S meson ninja glib2 lua
+
+<span class="c"># Quellen holen und bauen</span>
+git clone https://github.com/j-zero/tio.git
+cd tio
+meson setup build
+ninja -C build
+
+<span class="c"># ausprobieren, ohne zu installieren</span>
+./build/src/tio /dev/ttyUSB0
+
+<span class="c"># installieren</span>
+<span class="p">sudo</span> meson install -C build</pre>
+
+<h3>Ohne Hardware ausprobieren</h3>
+<p>Mit socat entsteht ein virtuelles Port-Paar: tio hängt an einem Ende, am anderen kannst du Daten schicken.</p>
+<pre>socat pty,raw,echo=0,link=/tmp/ttyA pty,raw,echo=0,link=/tmp/ttyB &amp;
+./build/src/tio /tmp/ttyA
+<span class="c"># in einem zweiten Terminal:</span>
+echo "hallo vom Gerät" &gt; /tmp/ttyB</pre>
+</section>
+
+</main>
+
+<footer>
+  tio – a serial device I/O tool · Fork mit Overlay-Menü im Monokai-Theme · GPL-2.0-or-later
+</footer>
+
+</body>
+</html>

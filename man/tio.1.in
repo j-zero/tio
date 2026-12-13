@@ -777,6 +777,8 @@ $ tio --script "tio.set{DTR=high,RTS=low}; tio.msleep(100); tio.set{RTS=toggle}"
 .SH "WEBSITE"
 .PP
 Visit https://tio.github.io
+.PP
+The overlay menu comes from the fork at https://github.com/j-zero/tio
 
 .SH "AUTHOR"
 .PP

@@ -1,21 +1,21 @@
 
 [![tio](images/tio-icon.png)]()
 
-# tio - a serial device I/O tool
+# tio-ng - tio with an overlay menu
 
-> **This fork** adds an overlay menu in the Monokai colours: press `ctrl-t space`
-> to change baud rate, framing, flow control, echo, timestamps, modes, logging,
-> mappings and the DTR/RTS lines while connected, and `ctrl-t ?` for the key
-> commands, each runnable from the list. See [3.2.1 Menu](#321-menu).
->
-> ![The menu](images/tui-settings.png)
+This is a fork of [tio](https://github.com/tio/tio), the serial device I/O
+tool by Martin Lund. It adds an overlay menu in the Monokai colours: press
+`ctrl-t space` to change baud rate, framing, flow control, echo, timestamps,
+modes, logging, mappings and the DTR/RTS lines while connected, and `ctrl-t ?`
+for the key commands, each runnable from the list. Everything else is tio as
+upstream; the binary is still called `tio`.
 
-[![](https://img.shields.io/github/actions/workflow/status/tio/tio/ubuntu.yml?label=Ubuntu)](https://github.com/tio/tio/actions/workflows/ubuntu.yml)
-[![](https://img.shields.io/github/actions/workflow/status/tio/tio/macos.yml?label=MacOS)](https://github.com/tio/tio/actions/workflows/macos.yml)
-[![](https://github.com/tio/tio/actions/workflows/codeql.yml/badge.svg)](https://github.com/tio/tio/actions/workflows/codeql.yml)
-[![](https://img.shields.io/codefactor/grade/github/tio/tio)](https://www.codefactor.io/repository/github/tio/tio)
-[![](https://img.shields.io/github/v/release/tio/tio?sort=semver)](https://github.com/tio/tio/releases)
-[![](https://img.shields.io/repology/repositories/tio)](https://repology.org/project/tio/versions)
+* [3.2.1 Menu](#321-menu) describes the menu.
+* [docs/anleitung.html](docs/anleitung.html) is a guide in German; download it
+  or open it from a checkout in the browser.
+* [4.5 Installation from source](#45-installation-from-source) builds the fork.
+
+![The menu](images/tui-settings.png)
 
 ## 1. Introduction
 
@@ -39,6 +39,8 @@ when used in combination with [tmux](https://tmux.github.io).
 
 ## 2. Features
 
+ * Overlay menu to change settings, mappings and serial lines while connected,
+   with the key commands at hand (this fork)
  * Easily connect to serial TTY devices
  * Sensible defaults (115200 8n1)
  * Automatic connection management
@@ -157,7 +159,8 @@ Options:
 
 Options and profiles may be set via configuration file.
 
-In session you can press ctrl-t ? to list available key commands.
+In session you can press ctrl-t space to open the menu with the settings,
+or ctrl-t ? to list available key commands.
 
 See the man page for more details.
 ```
@@ -307,10 +310,12 @@ KORAD KD3305P V4.2 SN:32475045
 ### 3.2 Key commands
 
 Various in session key commands are supported. When tio is started, press
-ctrl-t ? to list the available key commands.
+ctrl-t space to open the [menu](#321-menu), or ctrl-t ? to open it on the list
+of key commands. If stdout is not a terminal, ctrl-t ? prints the list instead:
 
 ```
 [15:02:53.269] Key commands:
+[15:02:53.269]  ctrl-t space   Open the menu
 [15:02:53.269]  ctrl-t ?       List available key commands
 [15:02:53.269]  ctrl-t b       Send break
 [15:02:53.269]  ctrl-t c       Show configuration
@@ -510,6 +515,9 @@ timestamp to stdout and log file per `options.timestamp` and `options.log`.
 
 ### 4.1 Installation using package manager (Linux)
 
+Note: the packages in 4.1 to 4.4 install upstream tio, without the menu of this
+fork. Build the fork from source as described in 4.5.
+
 Packages for various GNU/Linux distributions are available. Please consult your
 package manager tool to find and install tio.
 
@@ -542,20 +550,25 @@ $ pacman -S tio
 
 ### 4.5 Installation from source
 
-The latest source releases can be found [here](https://github.com/tio/tio/releases).
-
-Before running the install steps make sure you have glib and lua libraries installed. For example:
+Before running the install steps make sure you have meson, ninja, glib and lua
+installed. For example:
 
 ```
-$ sudo apt install libglib2.0-dev liblua5.2-dev
+$ sudo apt install meson ninja-build libglib2.0-dev liblua5.2-dev   # Debian, Ubuntu
+$ sudo pacman -S meson ninja glib2 lua                              # Arch, Manjaro
 ```
 
 Install steps:
 ```
+$ git clone https://github.com/j-zero/tio.git
+$ cd tio
 $ meson setup build
 $ meson compile -C build
 $ meson install -C build
 ```
+
+To try it without installing, run `./build/src/tio`. Upstream source releases
+can be found [here](https://github.com/tio/tio/releases).
 
 See meson\_options.txt for tio specific build options.
 
@@ -580,22 +593,26 @@ newgrp dialout
 This is an open source project - all contributions (bug reports, code, doc,
 ideas, etc.) are welcome.
 
-Please use the github issue tracker and pull request features.
+Contributions to the menu belong to this fork: please use its
+[issue tracker](https://github.com/j-zero/tio/issues) and pull requests.
+Everything else is best brought to [upstream tio](https://github.com/tio/tio).
 
-Also, if you find this free open source software useful please feel free to
-consider making a donation of your choice:
+If you find tio useful, please consider making a donation of your choice to
+its author:
 
 [![Donate](images/paypal.png)](https://www.paypal.me/lundmar)
 
 
 ## 6. Support
 
-Submit bug reports via GitHub: https://github.com/tio/tio/issues
+Bugs of the menu: https://github.com/j-zero/tio/issues
+
+Bugs of tio itself: https://github.com/tio/tio/issues
 
 
 ## 7. Website
 
-Visit [tio.github.io](https://tio.github.io)
+Visit [tio.github.io](https://tio.github.io) for upstream tio.
 
 
 ## 8. License
@@ -605,6 +622,7 @@ tio is GPLv2+. See LICENSE file for more details.
 
 ## 9. Authors
 
-Maintained by Martin Lund \<martin.lund@keep-it-simple.com>
+tio is maintained by Martin Lund \<martin.lund@keep-it-simple.com>.
+The overlay menu of this fork was added by j-zero.
 
 See the AUTHORS file for full list of contributors.
