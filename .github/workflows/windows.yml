@@ -24,6 +24,12 @@ jobs:
         shell: msys2 {0}
 
     steps:
+    # Keep LF line endings, else git in MSYS2 sees every file as changed
+    # and the version ends in -dirty.
+    - name: Keep line endings
+      shell: bash
+      run: git config --global core.autocrlf false
+
     - uses: actions/checkout@v4
       with:
         fetch-depth: 0
