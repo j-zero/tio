@@ -105,12 +105,12 @@
 tio /dev/ttyUSB0
 tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</span></pre>
   </li>
-  <li>In der laufenden Session <kbd>Ctrl</kbd>+<kbd>T</kbd> drücken, loslassen, dann <kbd>Space</kbd>. Das Menü öffnet sich auf dem Tab <em>Settings</em>.</li>
+  <li>In der laufenden Session <kbd>Ctrl</kbd>+<kbd>Space</kbd> drücken (oder <kbd>Ctrl</kbd>+<kbd>T</kbd>, dann <kbd>Space</kbd>). Das Menü öffnet sich auf dem Tab <em>Settings</em>.</li>
   <li>Mit <kbd>↑</kbd> <kbd>↓</kbd> eine Einstellung wählen, mit <kbd>←</kbd> <kbd>→</kbd> ändern. Änderungen gelten sofort.</li>
   <li>Mit <kbd>Esc</kbd> oder <kbd>q</kbd> schließen. Der Bildschirm der Session ist danach wieder genau so da wie vorher.</li>
 </ol>
 
-<div class="note tip"><strong>Tipp:</strong> <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>?</kbd> öffnet das Menü direkt auf der Liste der Tastenbefehle.</div>
+<div class="note tip"><strong>Tipp:</strong> Drückst du <kbd>Ctrl</kbd>+<kbd>T</kbd> und wartest kurz (eine Viertelsekunde), zeigt das Menü die Tastenbefehle, die jetzt folgen können. Die nächste Taste führt ihren Befehl aus, <kbd>Esc</kbd> bricht ab. Tippst du schnell, etwa <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd>, erscheint es gar nicht.</div>
 
 <figure>
   <img src="../images/tui-settings.png" alt="Das Menü auf dem Tab Settings">
@@ -164,7 +164,7 @@ tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</sp
   <tr><td><code>led on|off</code>, <code>temp</code>, <code>uptime</code>, <code>uname -a</code>, <code>ls</code>, <code>cat</code>, <code>echo</code>, <code>dmesg</code>, <code>clear</code></td><td>Was eine kleine Shell so kann</td></tr>
   <tr><td><code>reboot</code></td><td>Bootet neu</td></tr>
 </table>
-<div class="note tip"><strong>Ausprobieren:</strong> Das Board spricht 115200 8N1. Stell im Menü (<kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Space</kbd>) eine andere Baudrate, Datenbits oder Parität ein: Danach kommt nur noch Zeichensalat, wie bei echter Hardware. Zurück auf 115200, und der Text ist wieder lesbar.</div>
+<div class="note tip"><strong>Ausprobieren:</strong> Das Board spricht 115200 8N1. Stell im Menü (<kbd>Ctrl</kbd>+<kbd>Space</kbd>) eine andere Baudrate, Datenbits oder Parität ein: Danach kommt nur noch Zeichensalat, wie bei echter Hardware. Zurück auf 115200, und der Text ist wieder lesbar.</div>
 <div class="note"><strong>Hinweis:</strong> Ein Pseudo-Terminal hat keine Modemleitungen. DTR, RTS und die Eingänge zeigen deshalb „–“, und Break kommt beim Board nicht an.</div>
 </section>
 
@@ -234,6 +234,8 @@ tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</sp
 
 <table>
   <tr><th>Taste</th><th>Befehl</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Menü öffnen</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd>, kurz warten</td><td>Menü mit den Tastenbefehlen, die jetzt folgen können</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Space</kbd></td><td>Menü öffnen</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>?</kbd></td><td>Menü auf dem Tab Keys öffnen</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>b</kbd></td><td>Break senden</td></tr>
@@ -257,6 +259,7 @@ tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</sp
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>x</kbd></td><td>Datei per XMODEM senden/empfangen</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>y</kbd></td><td>Datei per YMODEM senden</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Ctrl</kbd>+<kbd>T</kbd></td><td><kbd>Ctrl</kbd>+<kbd>T</kbd> selbst ans Gerät senden</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>NUL ans Gerät senden (<kbd>Ctrl</kbd>+<kbd>Space</kbd> allein öffnet ja das Menü)</td></tr>
 </table>
 </section>
 
@@ -274,9 +277,10 @@ tio --demo        <span class="c"># ohne Hardware: das simulierte Demo-Board</sp
   <tr><td><kbd>?</kbd></td><td>Zum Tab Keys</td></tr>
   <tr><td><kbd>b</kbd> <kbd>c</kbd> <kbd>e</kbd> <kbd>f</kbd> …</td><td>Tastenbefehl ausführen, wie nach <kbd>Ctrl</kbd>+<kbd>T</kbd></td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>T</kbd></td><td>Menü schließen; die nächste Taste ist ein normaler Tastenbefehl (<kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd> beendet also auch hier)</td></tr>
-  <tr><td><kbd>Esc</kbd>, <kbd>q</kbd></td><td>Menü schließen</td></tr>
+  <tr><td><kbd>Esc</kbd>, <kbd>q</kbd>, <kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Menü schließen</td></tr>
 </table>
-<div class="note"><strong>Achtung:</strong> Im Menü schließt <kbd>q</kbd> nur das Menü. tio beendest du mit <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd> oder über den Eintrag <em>Quit</em> im Tab Keys.</div>
+<div class="note"><strong>Nach <kbd>Ctrl</kbd>+<kbd>T</kbd>:</strong> Hat sich das Menü durch kurzes Warten nach <kbd>Ctrl</kbd>+<kbd>T</kbd> geöffnet, gelten die Tasten wie nach dem Prefix: ein Buchstabe führt seinen Befehl aus, <kbd>q</kbd> beendet tio, <kbd>Ctrl</kbd>+<kbd>T</kbd> sendet <kbd>Ctrl</kbd>+<kbd>T</kbd>, <kbd>Ctrl</kbd>+<kbd>Space</kbd> sendet NUL, <kbd>Space</kbd> wechselt zu den Settings und <kbd>Esc</kbd> bricht ab.</div>
+<div class="note"><strong>Achtung:</strong> Im Menü, das du mit <kbd>Ctrl</kbd>+<kbd>Space</kbd> geöffnet hast, schließt <kbd>q</kbd> nur das Menü. tio beendest du mit <kbd>Ctrl</kbd>+<kbd>T</kbd> <kbd>q</kbd> oder über den Eintrag <em>Quit</em> im Tab Keys.</div>
 </section>
 
 <section id="verhalten">

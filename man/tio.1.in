@@ -392,8 +392,12 @@ Display help.
 .PP
 .TP 16n
 In session, all key strokes are forwarded to the serial device except the following key sequence: a prefix key (default: ctrl-t) followed by a command key. These sequences are intercepted as key commands:
+.IP "\fBctrl-space"
+Open the menu: an overlay to change settings, mappings and serial lines, and to run key commands. Arrow keys, Enter and Tab work it; Esc, q or ctrl-space close it. While it is open, what the device sends is held back and shown on closing. A pause of a quarter of a second after the prefix key opens it too, on the key commands that may follow; the next key runs its command.
 .IP "\fBctrl-t space"
-Open the menu: an overlay to change settings, mappings and serial lines, and to run key commands. Arrow keys, Enter and Tab work it; Esc or q close it. While it is open, what the device sends is held back and shown on closing.
+Open the menu, like ctrl-space
+.IP "\fBctrl-t ctrl-space"
+Send a NUL character, which ctrl-space alone no longer does
 .IP "\fBctrl-t ?"
 Open the menu on the list of key commands (prints the list if stdout is no terminal)
 .IP "\fBctrl-t b"

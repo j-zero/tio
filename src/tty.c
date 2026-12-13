@@ -110,6 +110,7 @@
 #define KEY_7 0x37
 #define KEY_8 0x38
 #define KEY_9 0x39
+#define KEY_CTRL_SPACE 0x00
 #define KEY_SPACE 0x20
 #define KEY_QUESTION 0x3f
 #define KEY_A 0x61
@@ -670,6 +671,13 @@ static void mappings_print(void)
     }
 }
 
+/* The last key the command handler saw, and since when a prefix key waits
+ * for its command (0 if none). */
+static char command_previous_char = 0;
+static gint64 prefix_since = 0;
+
+#define PREFIX_OVERLAY_DELAY 250000 /* µs */
+
 void handle_command_sequence(char input_char, char *output_char, bool *forward)
 {
     char unused_char;
@@ -677,7 +685,8 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
     int state;
     static tty_line_mode_t line_mode;
     static sub_command_t sub_command = SUBCOMMAND_NONE;
-    static char previous_char = 0;
+
+    prefix_since = 0;
 
     /* Ignore unused arguments */
     if (output_char == NULL)
@@ -848,8 +857,18 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
         return;
     }
 
+    bool after_prefix = option.prefix_enabled && command_previous_char == option.prefix_code;
+
+    /* ctrl-space opens the menu directly, as in spuk */
+    if (input_char == KEY_CTRL_SPACE && !after_prefix && tui_available())
+    {
+        *forward = false;
+            tui_open(TUI_TAB_SETTINGS);
+        return;
+    }
+
     /* Handle escape key commands */
-    if (option.prefix_enabled && previous_char == option.prefix_code)
+    if (after_prefix)
     {
         /* Do not forward input char to output by default */
         *forward = false;
@@ -860,7 +879,17 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
             /* Forward prefix character to tty */
             *output_char = option.prefix_code;
             *forward = true;
-            previous_char = 0;
+            command_previous_char = 0;
+            return;
+        }
+
+        /* The prefix key and ctrl-space send a NUL, which ctrl-space alone
+         * no longer does */
+        if (input_char == KEY_CTRL_SPACE)
+        {
+            *output_char = 0;
+            *forward = true;
+            command_previous_char = 0;
             return;
         }
 
@@ -881,7 +910,7 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
                     break;
                 }
                 tio_printf("Key commands:");
-                tio_printf(" ctrl-%c space   Open the menu", option.prefix_key);
+                tio_printf(" ctrl-space      Open the menu (also ctrl-%c space)", option.prefix_key);
                 tio_printf(" ctrl-%c ?       List available key commands", option.prefix_key);
                 tio_printf(" ctrl-%c b       Send break", option.prefix_key);
                 tio_printf(" ctrl-%c c       Show configuration", option.prefix_key);
@@ -904,6 +933,7 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
                 tio_printf(" ctrl-%c x       Send/Receive file via Xmodem", option.prefix_key);
                 tio_printf(" ctrl-%c y       Send file via Ymodem", option.prefix_key);
                 tio_printf(" ctrl-%c ctrl-%c  Send ctrl-%c character", option.prefix_key, option.prefix_key, option.prefix_key);
+                tio_printf(" ctrl-%c ctrl-space  Send NUL character", option.prefix_key);
                 break;
 
             case KEY_SHIFT_L:
@@ -1171,7 +1201,35 @@ void handle_command_sequence(char input_char, char *output_char, bool *forward)
         }
     }
 
-    previous_char = input_char;
+    command_previous_char = input_char;
+
+    /* Shortly after the prefix key the overlay shows what may follow */
+    if (option.prefix_enabled && input_char == option.prefix_code && interactive_mode && tui_available())
+    {
+        prefix_since = g_get_monotonic_time();
+    }
+}
+
+/* Microseconds until the overlay for the waiting prefix key shows, or -1. */
+static gint64 prefix_wait(void)
+{
+    if (prefix_since == 0 || tui_active)
+    {
+        return -1;
+    }
+    return MAX(prefix_since + PREFIX_OVERLAY_DELAY - g_get_monotonic_time(), 0);
+}
+
+/* Shows the overlay once the prefix key has waited long enough. */
+static void prefix_tick(void)
+{
+    if (prefix_wait() == 0)
+    {
+        prefix_since = 0;
+        /* The overlay takes the next key; it runs it as a command. */
+        command_previous_char = 0;
+        tui_open_prefix();
+    }
 }
 
 void stdin_restore(void)
@@ -2372,7 +2430,15 @@ void tty_wait_for_device(void)
             maxfd = MAX(pipefd[0], socket_add_fds(&rdfs, false));
 
             /* Block until input becomes available or timeout */
+            gint64 wait = prefix_wait();
+            if (wait >= 0 && wait < tv.tv_sec * 1000000L + tv.tv_usec)
+            {
+                tv.tv_sec = 0;
+                tv.tv_usec = wait + 1000;
+            }
+
             status = select(maxfd + 1, &rdfs, NULL, NULL, &tv);
+            prefix_tick();
             tui_tick();
             if (status > 0)
             {
@@ -2793,6 +2859,16 @@ static void tty_after_tui(void)
         return;
     }
 
+    if (command == TUI_SEND_NUL)
+    {
+        if (connected)
+        {
+            forward_to_tty(device_fd, 0);
+            tty_sync(device_fd);
+        }
+        return;
+    }
+
     if (command == TUI_SEND_PREFIX)
     {
         if (connected)
@@ -3012,12 +3088,20 @@ int tty_connect(void)
         maxfd = MAX(device_fd, pipefd[0]);
         maxfd = MAX(maxfd, socket_add_fds(&rdfs, true));
 
-        /* Follow resizes and live values while the menu is open */
+        /* Follow resizes and live values while the menu is open, and
+         * wake up for the overlay after the prefix key */
         tui_tick();
         struct timeval tick = { 0, 200000 };
+        gint64 wait = prefix_wait();
+        if (!tui_active && wait >= 0)
+        {
+            tick.tv_sec = 0;
+            tick.tv_usec = wait + 1000;
+        }
 
         /* Block until input becomes available */
-        status = select(maxfd + 1, &rdfs, NULL, NULL, tui_active ? &tick : NULL);
+        status = select(maxfd + 1, &rdfs, NULL, NULL, (tui_active || wait >= 0) ? &tick : NULL);
+        prefix_tick();
         if (status > 0)
         {
             bool forward = false;
@@ -3171,7 +3255,7 @@ int tty_connect(void)
             exit(EXIT_FAILURE);
 #endif
         }
-        else if (!tui_active)
+        else if (!tui_active && prefix_since == 0)
         {
             // Timeout (only happens in response wait mode)
             exit(EXIT_FAILURE);

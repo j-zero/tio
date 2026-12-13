@@ -36,6 +36,11 @@ extern volatile bool tui_active;
 bool tui_available(void);
 
 void tui_open(tui_tab_t tab);
+
+/* Opens the overlay after the prefix key: the key commands, and the next key
+ * runs one. The prefix key sends itself, ctrl-space a NUL, space opens the
+ * settings, Esc cancels. */
+void tui_open_prefix(void);
 void tui_close(void);
 
 /* Processes keyboard input while the overlay is open. Returns the number of
@@ -51,6 +56,8 @@ void tui_tick(void);
  * - the prefix key: it was pressed in the overlay and waits for its command;
  * - TUI_SEND_PREFIX: send the prefix key to the device. */
 #define TUI_SEND_PREFIX ((char) 0xff)
+/* - TUI_SEND_NUL: send a NUL, which ctrl-space types. */
+#define TUI_SEND_NUL ((char) 0xfe)
 
 char tui_take_command(void);
 

@@ -5,9 +5,10 @@
 
 This is a fork of [tio](https://github.com/tio/tio), the serial device I/O
 tool by Martin Lund. It adds an overlay menu in the Monokai colours: press
-`ctrl-t space` to change baud rate, framing, flow control, echo, timestamps,
-modes, logging, mappings and the DTR/RTS lines while connected, and `ctrl-t ?`
-for the key commands, each runnable from the list. Started without a device,
+`ctrl-space` to change baud rate, framing, flow control, echo, timestamps,
+modes, logging, mappings and the DTR/RTS lines while connected. After the
+prefix key `ctrl-t` it shows the key commands that may follow, each runnable
+from the list. Started without a device,
 it offers the serial devices to choose from, USB devices with what they are.
 And `--demo` connects to a simulated board, to try all of this without
 hardware. Everything else is tio as upstream; the binary is still called `tio`.
@@ -167,8 +168,8 @@ Options:
 
 Options and profiles may be set via configuration file.
 
-In session you can press ctrl-t space to open the menu with the settings,
-or ctrl-t ? to list available key commands.
+In session you can press ctrl-space (or ctrl-t space) to open the menu with
+the settings, or ctrl-t ? to list available key commands.
 
 See the man page for more details.
 ```
@@ -352,12 +353,14 @@ real hardware. A pseudo terminal has no modem lines, so the menu shows none.
 ### 3.2 Key commands
 
 Various in session key commands are supported. When tio is started, press
-ctrl-t space to open the [menu](#321-menu), or ctrl-t ? to open it on the list
-of key commands. If stdout is not a terminal, ctrl-t ? prints the list instead:
+ctrl-space to open the [menu](#321-menu). After ctrl-t, a pause of a quarter of
+a second shows the key commands that may follow; typed quickly, ctrl-t and its
+key work as ever without it. If stdout is not a terminal, ctrl-t ? prints the
+list:
 
 ```
 [15:02:53.269] Key commands:
-[15:02:53.269]  ctrl-t space   Open the menu
+[15:02:53.269]  ctrl-space     Open the menu (also ctrl-t space)
 [15:02:53.269]  ctrl-t ?       List available key commands
 [15:02:53.269]  ctrl-t b       Send break
 [15:02:53.269]  ctrl-t c       Show configuration
@@ -380,14 +383,23 @@ of key commands. If stdout is not a terminal, ctrl-t ? prints the list instead:
 [15:02:53.269]  ctrl-t x       Send file via Xmodem
 [15:02:53.269]  ctrl-t y       Send file via Ymodem
 [15:02:53.269]  ctrl-t ctrl-t  Send ctrl-t character
+[15:02:53.269]  ctrl-t ctrl-space  Send NUL character
 ```
 
 If needed, the prefix key (ctrl-t) can be remapped via configuration file.
 
 #### 3.2.1 Menu
 
-`ctrl-t space` opens a menu on top of the session; `ctrl-t ?` opens it on the
-key commands. The screen of the session comes back when it closes: the menu
+`ctrl-space` (or `ctrl-t space`) opens a menu on top of the session; `ctrl-t ?`
+opens it on the key commands. As ctrl-space types a NUL, `ctrl-t ctrl-space`
+sends one to the device.
+
+Pressing `ctrl-t` and waiting a quarter of a second opens it as well, on the key
+commands that may follow: the next key runs its command (`q` quits), `ctrl-t`
+sends ctrl-t, `ctrl-space` sends a NUL, `space` goes on to the settings and
+`Esc` cancels.
+
+The screen of the session comes back when it closes: the menu
 uses the alternate screen of the terminal. What the device sends meanwhile is
 held back and shown, logged and passed to the socket on closing.
 
@@ -406,7 +418,7 @@ held back and shown, logged and passed to the socket on closing.
 | `?` | the Keys tab |
 | `b` `c` `e` `f` … | run the key command, as after the prefix key |
 | `ctrl-t` | close, the next key is a key command as usual |
-| `Esc`, `q` | close |
+| `Esc`, `q`, `ctrl-space` | close |
 
 The status line shows whether the device is connected, the port settings and
 how many bytes went each way.

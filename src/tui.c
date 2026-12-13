@@ -61,6 +61,7 @@ typedef enum
     ITEM_MAPPING,
     ITEM_COMMAND,
     ITEM_SEND_PREFIX,
+    ITEM_SEND_NUL,
 } item_kind_t;
 
 typedef struct
@@ -116,6 +117,7 @@ static const item_t mapping_items[] =
 
 static const item_t key_items[] =
 {
+    { ITEM_COMMAND, "Open the menu with the settings", NULL, NULL, false, ' ' },
     { ITEM_COMMAND, "Send break",                      NULL, NULL, false, 'b' },
     { ITEM_COMMAND, "Show configuration",              NULL, NULL, false, 'c' },
     { ITEM_COMMAND, "Toggle local echo",               NULL, NULL, false, 'e' },
@@ -137,6 +139,7 @@ static const item_t key_items[] =
     { ITEM_COMMAND, "Send/receive file via XMODEM",    NULL, NULL, false, 'x' },
     { ITEM_COMMAND, "Send file via YMODEM",            NULL, NULL, false, 'y' },
     { ITEM_SEND_PREFIX, "Send the prefix key itself",  NULL, NULL, false, 0 },
+    { ITEM_SEND_NUL,    "Send NUL (ctrl-space opens this menu)", NULL, NULL, false, 0 },
 };
 
 typedef struct
@@ -169,6 +172,8 @@ static struct
     tui_tab_t tab;
     int selected[TUI_TAB_END];
     bool editing;
+    /* Opened by the prefix key: the next key is a command. */
+    bool from_prefix;
     char edit[16];
     char message[256];
     tui_message_t level;
@@ -536,9 +541,10 @@ static void change(const item_t *item, int step)
             }
             break;
         case ITEM_SEND_PREFIX:
+        case ITEM_SEND_NUL:
             if (step == 0)
             {
-                ui.command = TUI_SEND_PREFIX;
+                ui.command = item->kind == ITEM_SEND_NUL ? TUI_SEND_NUL : TUI_SEND_PREFIX;
                 tui_close();
             }
             break;
@@ -588,6 +594,7 @@ typedef enum
     KEY_BACKSPACE,
     KEY_CLEAR,
     KEY_PREFIX,
+    KEY_MENU,
 } tui_key_t;
 
 /* Reads one key from the input. Returns the bytes it took, at least 1. */
@@ -676,6 +683,9 @@ static size_t next_key(const char *buffer, size_t count, tui_key_t *key, char *c
             break;
         case 0x15: /* ctrl-u */
             *key = KEY_CLEAR;
+            break;
+        case 0x00: /* ctrl-space */
+            *key = KEY_MENU;
             break;
         default:
             if (first >= 0x20 && first < 0x7f)
@@ -812,13 +822,33 @@ static void handle_key(tui_key_t key, char c)
         case KEY_ESCAPE:
             tui_close();
             break;
+        case KEY_MENU:
+            /* After the prefix key ctrl-space sends a NUL; otherwise it
+             * closes the menu it opened. */
+            ui.command = ui.from_prefix ? TUI_SEND_NUL : 0;
+            tui_close();
+            break;
         case KEY_PREFIX:
-            /* Closes, and the next key is a key command as usual. */
-            ui.command = option.prefix_code;
+            /* After the prefix key it sends itself; otherwise it closes, and
+             * the next key is a key command as usual. */
+            ui.command = ui.from_prefix ? TUI_SEND_PREFIX : option.prefix_code;
             tui_close();
             break;
         case KEY_CHAR:
-            if (c == ' ')
+            if (ui.from_prefix && c == ' ')
+            {
+                /* ctrl-t space: on to the settings */
+                ui.from_prefix = false;
+                ui.tab = TUI_TAB_SETTINGS;
+                settle();
+            }
+            else if (ui.from_prefix && c == 'q')
+            {
+                /* ctrl-t q */
+                ui.command = 'q';
+                tui_close();
+            }
+            else if (c == ' ')
             {
                 change(item, 0);
             }
@@ -1062,17 +1092,31 @@ static void render_item(GPtrArray *lines, int inner, int index)
     {
         case ITEM_COMMAND:
         case ITEM_SEND_PREFIX:
-            if (item->kind == ITEM_COMMAND)
+        case ITEM_SEND_NUL:
+            if (item->kind == ITEM_SEND_NUL)
             {
                 char key[24];
-                snprintf(key, sizeof(key), "ctrl-%c %c", option.prefix_key, item->key);
-                put_column(&line, THEME_CYAN, key, 16);
+                snprintf(key, sizeof(key), "ctrl-%c ctrl-space", option.prefix_key);
+                put_column(&line, THEME_CYAN, key, 19);
+            }
+            else if (item->kind == ITEM_COMMAND)
+            {
+                char key[24];
+                if (item->key == ' ')
+                {
+                    snprintf(key, sizeof(key), "ctrl-%c space", option.prefix_key);
+                }
+                else
+                {
+                    snprintf(key, sizeof(key), "ctrl-%c %c", option.prefix_key, item->key);
+                }
+                put_column(&line, THEME_CYAN, key, 19);
             }
             else
             {
                 char key[24];
                 snprintf(key, sizeof(key), "ctrl-%c ctrl-%c", option.prefix_key, option.prefix_key);
-                put_column(&line, THEME_CYAN, key, 16);
+                put_column(&line, THEME_CYAN, key, 19);
             }
             put(&line, chosen ? THEME_STRONG : THEME_TEXT, item->label);
             break;
@@ -1143,7 +1187,11 @@ static void render_about(GPtrArray *lines, int inner)
             put(&line, THEME_COMMENT, " Writes into a new file in the current directory");
         }
     }
-    else if (item->kind == ITEM_COMMAND || item->kind == ITEM_SEND_PREFIX)
+    else if (ui.from_prefix && ui.tab == TUI_TAB_KEYS)
+    {
+        putf(&line, THEME_COMMENT, " ctrl-%c pressed: which key next?", option.prefix_key);
+    }
+    else if (item->kind == ITEM_COMMAND || item->kind == ITEM_SEND_PREFIX || item->kind == ITEM_SEND_NUL)
     {
         put(&line, THEME_COMMENT, " The menu closes and the command runs");
     }
@@ -1207,6 +1255,15 @@ static void render_hints(GPtrArray *lines, int inner)
         HINT("Ctrl+U", "clear");
         HINT("Esc", "cancel");
     }
+    else if (ui.from_prefix)
+    {
+        HINT("b c e f \xe2\x80\xa6", "run it");
+        HINT("Space", "settings");
+        HINT("Esc", "cancel");
+        break_after = count - 1;
+        HINT("\xe2\x86\x91\xe2\x86\x93 Enter", "choose");
+        HINT("Tab", "next tab");
+    }
     else
     {
         switch (ui.tab)
@@ -1226,7 +1283,7 @@ static void render_hints(GPtrArray *lines, int inner)
                 break;
         }
         HINT("Tab", "next tab");
-        HINT("Esc/q", "close");
+        HINT("Esc/q/Ctrl+Space", "close");
         break_after = count - 1;
         HINT("1-3", "tab");
         HINT("?", "keys");
@@ -1381,6 +1438,7 @@ void tui_open(tui_tab_t tab)
 
     ui.tab = tab;
     ui.editing = false;
+    ui.from_prefix = false;
     ui.message[0] = 0;
     ui.command = 0;
     settle();
@@ -1389,6 +1447,15 @@ void tui_open(tui_tab_t tab)
      * comes back on closing. */
     fputs("\x1b[?1049h\x1b[?25l\x1b[?7l", stdout);
     tui_active = true;
+    render();
+}
+
+void tui_open_prefix(void)
+{
+    /* The list starts on its first command each time. */
+    ui.selected[TUI_TAB_KEYS] = 0;
+    tui_open(TUI_TAB_KEYS);
+    ui.from_prefix = true;
     render();
 }
 

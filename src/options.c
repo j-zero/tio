@@ -179,7 +179,7 @@ void option_print_help(char *argv[])
     printf("\n");
     printf("Options and profiles may be set via configuration file.\n");
     printf("\n");
-    printf("In session you can press ctrl-%c space to open the menu with the settings,\n", option.prefix_key);
+    printf("In session you can press ctrl-space (or ctrl-%c space) to open the menu with\nthe settings, ", option.prefix_key);
     printf("or ctrl-%c ? to list available key commands.\n", option.prefix_key);
     printf("\n");
     printf("See the man page for more details.\n");
